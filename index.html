@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organoscope - organoid measuring</title>
+<style>
+:root{--rust:#AF4B2A;--cream:#F6EFE1;--ink:#1B1B1B;--gold:#D6AA2C;--line:#d9cfb9;--mut:#6b6457}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{background:var(--rust);color:#fff;display:flex;align-items:center;gap:16px;padding:6px 16px}
+header img{height:96px;width:96px;border-radius:0;border:0;background:var(--rust);object-fit:cover}
+header h1{font-size:28px;margin:0;letter-spacing:.5px}header small{opacity:.85;display:block;font-size:12px;font-weight:400}
+nav{margin-left:auto;display:flex;gap:6px}nav button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:18px;padding:6px 14px;font-size:14px;cursor:pointer}
+nav button.on{background:var(--cream);color:var(--rust);border-color:var(--cream);font-weight:600}
+main{height:calc(100% - 108px);overflow:auto}section{display:none;padding:20px;max-width:1100px;margin:0 auto}section.on{display:block}
+#review.on{display:flex;max-width:none;padding:0;height:100%}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+h2{margin:0 0 10px;font-size:18px}h3{margin:14px 0 6px;font-size:15px}
+label{display:inline-block;margin:0 14px 10px 0;font-size:13px;color:var(--mut)}select,input[type=text]{display:block;margin-top:3px;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;min-width:150px;background:#fff}
+button.b{background:var(--rust);color:#fff;border:0;border-radius:10px;padding:9px 16px;font-size:15px;cursor:pointer;font-weight:600}button.b:disabled{opacity:.4;cursor:default}
+button.g{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 13px;font-size:14px;cursor:pointer}button.g.on{background:var(--gold);border-color:var(--gold)}
+#drop{border:2px dashed var(--rust);border-radius:14px;padding:26px;text-align:center;color:var(--rust);background:#fff8ee;cursor:pointer}#drop.over{background:#ffe9cf}#loadmsg.err{color:#a11;font-size:15px;font-weight:600;background:#fff0f0;border:1px solid #e3b0b0;border-radius:10px;padding:10px 14px}#loadmsg.ok{color:#1c6b33;font-size:15px;font-weight:600}
+#stage{flex:1;position:relative;background:#222;min-width:0}#view{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#hint{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:5px 9px;border-radius:8px;pointer-events:none}
+#loupe{display:none;position:absolute;top:12px;right:12px;width:284px;background:#fff;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.5);padding:8px;z-index:3}#loupe canvas{width:268px;height:268px;border-radius:8px;display:block}#loupe .lt{font-size:12px;color:var(--mut);margin-bottom:5px}#loupe .lb{display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-weight:600}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;padding:7px 2px!important;font-size:12px!important}.tool svg{width:30px;height:24px}.grp{font-size:12px;color:var(--mut);margin:4px 0 4px}
+#wellEdit{font-size:22px;font-weight:700;width:92px;min-width:0;display:inline-block;margin:0;padding:2px 6px}#wellDay{font-size:15px;color:var(--mut);margin-left:6px}
+#side{width:340px;background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;padding:12px;overflow:auto}
+#wellname{font-size:22px;font-weight:700}#count{font-size:14px;margin:4px 0 8px;padding:6px 9px;border-radius:8px;background:#eef6ea}#count.warn{background:#fde9e4;color:#9b2c12}
+#list{flex:1;min-height:150px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}#list div{display:flex;justify-content:space-between;padding:3px 9px;border-bottom:1px solid #f0eadc;font-variant-numeric:tabular-nums}#list div span.x{color:var(--rust);cursor:pointer;font-weight:700;padding:0 4px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.big{font-size:17px!important;padding:13px!important;width:100%}
+#plate{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin:6px 0 10px}#plate div{font-size:10px;text-align:center;padding:3px 0;border-radius:4px;background:#eee;cursor:pointer;color:#555}
+#plate .new{background:#e8e2d3}#plate .ready{background:#f6dc8a}#plate .accepted{background:#8fce8a;color:#0d3d0b}#plate .skipped{background:#bbb}#plate .cur{outline:2px solid var(--ink)}#plate .none{visibility:hidden}
+table{border-collapse:collapse;font-size:13px;width:100%}th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;display:none;z-index:9}
+progress{width:100%;height:12px}.mut{color:var(--mut);font-size:13px}kbd{color:#333;background:#eee;border:1px solid #ccc;border-radius:4px;padding:0 5px;font-size:12px}
+</style></head><body>
+<header><img alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAEgASADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDlKKKK+KP1UKKKKACikzSU0iJTSFJozSUU7Gbm2FH4miinZE3YfiaPxNFFFguw/E0fiaKKAuxlzc29pHFLdrceXLOlujRhcB2zjcWICjAPNN8b3tl4Xvrezlk+1STDcHguYZIwvrlXP8qe2unw40er/ZVuxBKhMLHCvhgcE/hXpXiv48nTb+Kz1z4XeHr3zrOG64mB+WVA4HzR9gea9nA4SlWo3lHU+YzXMcRhsRywlpZHjSeL/DzNEn29ldzgh4WAT6npWtaX1jeFvsN9b3ajJ3QvuGB39a6yD4sfBvxPObPVvgnbpMyuS9qIiFVQWJyNh6A1zt1/wry71GTWPh5pl9ZWDxLBtnZ18uTkyKFPXIZe+KeKy+jTpua0sTgM3xNatGnKzuMo/E0UV4p9Tdh+Jo/E0UUWC7D8TR+JooosF2H4mj8TRRRYLsPxNFFFFkF2LmjNJRSsUptDqKbS5pNFqaYtFFFI0CiiigAooooAKQmgmkqkjGc76IKKKKZmFFFFABRRRQAUUUUAFFFFAGT4uaYaGIVXMVxdRRMfcZYD9K3P2n7BNN8bWURXaU0K0Uj3WPFZ01nLqfibwxpGwmK91NMehKlQf0f9a6H9teVR8SRGOCmmxKfzOP5V9PlsbYdHwudS5sZLyt+R5X8JbZZNU1u+kTfFY6DezsT2JTYv6tW38OLZ4PC0UpLbZ5XYLngFcKSPyqL4VRCL4YfEzVyMbdLgslPoZZgf5LWr4Rhkg8KaYrvuWSEzIPQO5P8AMVlmbtQ+ZtkUb4u/ZM06KKK+dPtAooooAKKKKACiiigAooooAKKKKACiiigBQaWm0oNJo0hO2jFoooqTYKQ0tNpoicrKwUUUVRgFFFFABRRRQAUUUUAFFFFABRRQMkgAZJOAKAbsdB8GtMfVfjt4cR0PlWFvLfKexx8v8wK5X9rzUTqHxb1nkk25htsdgUTn+dehfs36romm/FLXb7WtUs7WKzsEtYZpXxGHLbnXeflyMEEZ614P8XNZj1zxxrGoxTpMlzqEsiOrAgpuIU/livrcJFxoxT7H55mFRVMVOS2udF4PVof2bPHMrDaJdUsEiP8AfddzYH4YrS0OKODRrGKJ96C2jIP1UE/qTWfqpOn/ALK+lQoQsmr+JZZTjvHEm0ZrbWOKJRFCcxoAqcY4HTivOzZ+5FeZ7HD0f3k5eQtFFFeGfVhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAopabTqlo2g7qwhpKU0lNETd2FFFFMgKKKKACiiigAooooAKKKKAA1heMm8VhbOHw1ayyxyxSNcy2kJlljw2PmwCUGCDkfnmt2vXP2X7WGTxjf3QB8yPTnic54KvIhH/oLV25ek66TR5WcyccK2nbY8A8b2mufDLSoLWy8Y6dqlnrluRcw2EpVxtAJEqN0PP1615bdSRzyb2svb5AMfpX6d+K/DfhvVbTZqegaVec4zNaIxx9SM15X4k+DXwxubkN/wAIhZQsR1ty0f8AJsV9E6ttD4jlPkLwpY6p4n0Cfw/o/hpLx7VjdG+WKUzQLjlQQdu049M11HgXxHBrlsLN2nGqQRM8qyL/AKxF4Lg+o7jrX0v4J+FXhXw5c3R0B9X0s3MWyZra/dSy+nevFvHfgHw/4Z8frBoKz27R2sbuZJzKWeSRg2SfUAVzYiEcRHle/Q7cFiZ4Sopx26+aKlFWtWjSHVbuGNQqJO6qB0ABNVa+aas7H30XzJMKKKKQwooooAKKKKACiiigAooooAKKKKACiiigApRSUopMuDsxD1oo70U0S9wooooEFFFFABRRRQAUUUUAFFFFABXuP7K9lELjXb9GZpHhhicdgQ0hwPwINeHV9D/ss2SW3hrWbzzN/wBpvUPT7uIlBH5/zr0ctX71vyPFz6VsMl3Z6bq0haRYxyEHP1rmdZ/4/B/uVuTSb5Xc9yTWFrBzeN/uivWbTZ8hHcm0JAu9+2MZr59+I0Yvfi1q0BI+RreL/wAhE/zavorStkWnCRzgZYk+1fH/AIu8W3kvirWPE0NqrW817JIjJIQ6Y+QLkjbnC5xz1qlE0UlclAI45yOKcEcgkI2B3xXF6j47tnhkjS3l2zIQGXymKknJy4wV44yK7vwrb6prWgRHT9Lt9UsdgVnjd5D/ALr7Jhz9QM15iyuX2pH0UuIIqyhC5WPHXigc11EHhXXIIVeHwTdIDyCEuFz/AOh1hatFexapcQ3WnyWoiAJ3o4dWY/KrblXOQCQQO1Y1svlTg5c2x0YbOoV6qp8rVypRQKK889sKKKKACiiigAooooAKKKKACiiigApR1pKUdaGNbiH71FHeihA9wooooEFFFFABRRRQAUUUUAFFFFAAelfSf7PVq1h8MJS7q7T6hcOrDoVJXH5V82oN0iKeAWANfUHwig+xfC3RLRnLviVy+Mbv3rgH8sV6eWrWTPnuIJfu4R8zpD1P1rF1T5r1gfQVtkCsO9JOoupORkCvSSufMLQ5L41+MV8I+E7Wxt5G/tHUQYokiP7wr/Ft9ySFz2yT2r5B8Q6zfajrLwW1pBdvaA4RI90Fuo+8I14UAHq5yWOSa9v/AGlXc/HHwnbsMwxaPPLCp6eZiXB+uVX8hXg/gK6tn1G00m7JSK8ulN4SceYoGURvbdkkfSuhdyTARb2W4jn8pxJK+Uby9qse2OMfhXR+DfFmo+GdaTWtMDQ3MLYvbdRtjuYgfmBXoGr3e/sNPuvBuuR6jHAmnQ2LsWKgeVKB8hU9mz6V85X039qX0MtiriZ7RTc5GAZFU7z9CAPxpt3Q4n3R4W14XOm2mrWEpktruJZUU9NpAOPYitTxt4V07xtovnx7YL2NcRykZMfqrj+JCfy6ivNv2cY5ZfhDoLT5IWNwu703tgV6fZ3EtnOs0J6cEdiPSsptbM0jdO6PmnX9HvdF1GWxvoTDNG2GQnOPQ+4PUHvWfX018TfCFr4z0H7Zp4EWowr+7BON+OTE3sexPQ/jXzXd28ttO8UsMsTI7KVkXDAg4II9RXh4vC+yfNHZn1+WZh9YjyT+JfiQ0UUVxHrBRRRQAUUUUAFFFFABRRRQAUo60lKOtDGtxO9FB+9RQge4UUUUCCiiigAooooAKKKKACiiigAKuwKxqWcg7QO57V9V/D2N4vAWgRuCCNOhJ+rICf1Jr5TcTmNzbIzyqjMqjqcAn+lfXujxLb6PYwIPljt40H4KK9bLl7smfM5/L3oR9S33rEVBJqh2nOZM1t/w59KxtOGdS3duTXopWPnzyb9rbw7cNo2kePNNKfbfD06l0K5MsTsMKB3+b9DXzLfaDNcSz654diGqaVMxkZIzmW0zz5cgHzKVOQG6Hivsv49zbPCVjag/8fGrQI3uo3Mf5V4lffD3QNRlkvoTdabeSk75bKXy9/8AvAcGtVJsjlPDLvWJ7m1Nrc3urSRIMGGSfKA+/HOPep/Bul3es3f9jaNG82pah/o/AO2GMn52YjoMDrXsem/DWxv9cTRdS8R6pNZi1aeRT5aMTvVQNwXJB56nNeweCfBvh3wtaG38PadHbhx88ud0j5/vMeT9KHLQcY6mx4L0iDQfDGnaNASY7OBYVb+8R1P4nmtqmQoEjC8EgU+uaUrmqVi1pd41pc7icxNxIvqK4b45+ErfypvElvB5gKbbjaxAVmxsn469lYe4PauvGO/5Vs6YY9R0yXTrtFljEZRkfkPGRhgR9DT5VOPK9iqc5UpqcXqj5Eore8faG/h3xPdaW7bhGQYierREfI35cfVTWDXz9Wm6c3F9D7rDV1iKUakeoUUUVmbhRRRQAUUUUAFFFFABSjrSUo60Ma3E70Ud6KED3CiiigQUUUUAFFFFABRRSqxVgwVWIOdrDg+xoB6IQ4WJppGWOFPvyPwqfU1Vh1HT5mlWK9t38ptrHft57Yzgmma5r1zawzaVoFu0n9pIkF1deV+9gY/K0C9lUkj5z1+lHxN+Ffjbw3olveeILBA7xg/a4fnhBx9yTH3Hx3+6a9unlcXH3nqfLVs/qKo+SOnmalkWTULZNuDJOkWD/tsEP86+vo1KARj7qDaPw4r4B+E8mryfEzw5oUtzcLBNqUKtBKcgbTu4z0HHav0A3bsn1Oa3o4b6unG9zz8djfrk1O1rIbKxSNiOeM1k6MA12zHstaV2T9mkPtVDRR+9c4/hrY4Tg/j1N83hqz4wbyaZs+ixED9SK4+Bkit1MjcEnBrovjjKW8ZaHb54isbiQ/VnRQf0NcVM2SFY5A6CiAPYybvXFtfFl8YLc3V2bWGGCIPtGAzOzM38KgMv6Ul78VNc01VjXWNKgYDCwpb5Xj1Zzk/hiuM1O7a01PxbqKktIjwWyA9AAuP1OM/SuNkurlZtloUaSQZLiHzZJD3YZ4UelaxVyLs+kPh58W21PUbfS/EdvbQPcuEtry1z5LMeispJKk+ucfSvWufy6/WviG1tL5NLvr+K723diFku7JoxGwiJGJkwcEhtucdj3r7U0m6W7sYJdys5jUttPQ4GR+dRUgkaRbsWqsafcfZbyOYHIU/MPVe4qCj+lY7Mvocl+0joSyaZZ69bKpMDiCQhclonJKH8G7+jGvCq+rtesjr3w+v7BWxKsLxo3Uqw+aMj6MBXypMCspBzzhuSCeRnkjvzzXn5lT1jM+g4fr3jKk+moyiiivLPowooooAKKKKACiiigApR1pKUdaGNbiHrRQetFCB7hRRRQIKKKKACiiigAoNFEM0MepWEM8gjjuLlInkP/LNSfmf2wO9XCDnJRRjiK0aFN1JbI6vwfp2q61qcdlpuhw6vBe7F1G1EhjM0KdjIfulfU8HIXnHEvxA+KviPRdC1/wAJeHDDqGl3EbQWcdw4kutPXo8TZzvI5ABzjjBNdV478WWfgrwINE8FAS3N6PLu9Ui2sI1xwAwz1B4HbOeteJaZ4J1DXdUtDZrKdUk5jRJNu6MfeZz2Hue9fTUZRilC58BWm6s3O1rnAeCfF9/4Y8T6VrAhjvTpV2sywT8MMAgru6jgng19h+Dv2gPht4gWOGbWBo16/LQX6+Xg+gf7pHvxXylr2m2FxdTxzjz2t38tr224dccHevfkYzyD2NZ+j+HIzqMbXMf9qWT8L9mGXz6Fev5VtJXZiffb63o1/pzPY6tYXSt0aK5RgfyNN0m7tIY5nmureNOPmeVQP1NfnZ4l086V4gubK2imtkV8rBNEySKD7HB/SrOg6BruvW13LYIWhtLeSednmyFVBk8dzWbpDufTPxl8aeH1+I6SvqEbWK6XHGl2gLQ7/MYldw4OQR0zXPw+IdCudskOqWjoTgEvgZ9OaufFTSdMuPhV8MlufPiYaJl2hO0lN8Q5XnPLk1y8KxWnlxWUSW0UBIhWMY2DPY9c+9cuJxEcPbS7Z6WAwEsbezskJNoV5q3ha81HSEjunvJJ4rqDd/rF3nBU9mH615np8s+iX7WOrw3dgssKQzERfv4gvPy5OOe/6V6hG+y6e5ZBJI4w25nAz64UgZ96oa1pllq6gX0AcqMKQxyo9iSayjmdNbpnTLIMQno0Y+lC18V+L9NsvDWmzW2m2aRwzO5zI6K295JSOMs3G30r6T8EzEai8SE4kQ8DnkGvB9HsoNLtXtrZXMTdVZz19flxzVmAvbhntri7trgD91cQXTpJEe5HODnuCKmeY05tblLI8RGLd0fUIx29M4pe1eQeA/H2qQKtvrs639rCVSa5C7ZYFPCyPjh07Huv0r15SGUEEEEZGDniunR6o8uScHyy3RreFps3UlvnieM49yOQK+YfG+nHS/FmqWYiWJI7uUIAeSC27J/76/Svo+wla2u4pk5KPn8K8R+O9obb4n6k4ZfLnSKVAO2U+Y/mK58Yr0Gehk0nHFpd0zhaKKK8Q+xCiiigAooooAKKKKAClHWkpR1oY47iHrRQetFC2B7hRRRQIKKKKACiiigBVxuGemRmu28KQaV/Zz2Gp2Nsv9qvII284SLMoPERPVHUY+Xqc5FcRnGDVbxdFBqPhiCKO1lGpWL77Oe1ASUsWywkPG4c/Keq49K9PLKsKdRqXU8LPaFSrTi4apbmdNqEPw++JU2iaPcnUtOncJNZvgDc3/LPLcbh6/nivVdR1PS9P0Ga38PRFbq/ZhqMiuTPHCFGYdvVFz95vyzXztbeGNZ1LxBJZ3EgjcPvubm46xbjyWx94nBxj71ek6ZbppcckVjPcEPxJM7nzJgOBvOeeO3auvF1adF80d2ePgMvqYp6qyW5Ncx2Ukm8WUS7VIVl+Rs+uR29F6V5drWq3Wn+Ib2ARxpJDNhZYsxSdAQSBwfyr1DtisrxRpXh7Ur+0m1ySWGONDtuVyhYkgBWYAjja2Ae1ZZdiZzqOMnc9DOcFSpUYzgrW09Tkdd8f6x4ogtLPxVaPrC2cZjtnJHmgHsT1PbvXonhW8+Hdz4evdLs/CWs2l00S/vZL9lQIQqvkDJO588enevNdSg0/Tbq4Ok6hK8G8YwVct75xXeaLZQ2Onw+W/myTQxySzbslyVBHsAM9BXdjMR7Cnzdeh5GXYP63W5XstX6HQeIbzUNd0zTUe/SLTtDtoLCzhEKgFcpv3k5OSQOc44rNYYZh6EimiOJYFt2IltzP9pljePG58525zyuQDS9efWvGxlaNVQs7u2p9LlWFnh5VOZWTegUUUVwnrhRRRQBu+ErNHuY7uQFonm+xSqTwySRu2CPqgr174ZXUk/hSK2ldpJNPmksnZupEZ+Un/gJWvHPC7v9vghBG03ULnPr8w/kTXrHwvYiHXRngamxH/fC17uB1oo+LzeNsXL5HY5wuehrx34/ZPxAtGJ5fR4WP18yQf0r2IjIrxz4+HPj2x/7AsX/AKNkpYvSjIeVf71H5/kcDRRRXhn2YUUUUAFFFFABRRRQAUo60lKOtDHHcQ9aKD1ooWwPcKKKKBBRRRQAUUUHpQBJaqbm6+yRTmNhGZJiEBYL0UZPGCc/981ZuNKnlCKt+Ywv922TLfU96NCwzXMojZQXWIEtkHaOSPYk9K1a+mw+HgqMVJHw2MxtV4icoSaV+5kNpd2sDpHPau5Hyu8TZX8mApLfTr1DiYW9wfWOQxZ/MNWx2zjisnXtesNKjAml3vyREnXPvVvCUXvFGMcxxUdpsqrZ6ohP2i1g2r97ypskD/gQFN8Sy26/Dy3kgEhF1rMrAuytkwwop6dBljXLXWvLq6ONVv7+zjycQWNqpDD+H52bP1yKi0/xZpcfhjT/AA/rWm6j5NpNcSfaRJy3msDn5eBwB+NSqFOg+aEQrY6viFyVJXR9BeHYZLLxX4CsVmKWUPhb7TcRKoK7j5hyw79a8n1CaOxhge7t5LCIwx7TJEyp9wdGIArsNc+KHgu0mvL3T9YjvL1fDEWm2kUasVLbMD5sD5hnntXjFr4k1VJIZIJbJSiBSREJmHHq+amdOOMjyyuh4XGTwUnKFnc6nW9as9N0aK9iksrozXCxD/SlOxSpJbapzngDnA5pdD1m31iKWSC3aIRuF3bwVbIBwB1BHfk1x+t+IZ5ha/2jb6eyLKWklgsUjlPykDcVxmoNEvprWIyxRW2JJGkAkhUnBPr1HQVLy+l7LkW/c6IZxXVf2stu3Q9JIYdVI+opAc1leF9Qi1fUvKuoHjmWM7HWdzwPQEkCtRg8dxPBIZGaKQgO+PnU8qePbjNeZicBKjDnvc93A5xHFVFTcbMWiiivPPZNfwhAs3iKzIl+eNnfy8dQEPzfgcD8a9a+FyE2OtSgcPq0wH/AQorzX4fRONSubmRV8qCAY+XDDcdx59MIp/E16n8LYmTwVZ3Dfeu3luj773JB/wC+dte/hI8tFI+JzOfPiptdNDqAcdOteJ/GZ0n8YvIHUvbwxWuM8gbN/T6ua9qAzxnHvXg3xBQyXttqrDnUjPcKfWMTMifolTjdKLLyf3sXH5/kcxRRRXhH2YUUUUAFFFFABRRRQAUo60lKOtDHHcQ9aKD1ooWwPcKKKKBBRRRQAUFtgL/3AXPGcADOcUUkqGSIxKSDKyxZDYI3HBPvxkEehrWjDnqKPcwxNX2VGU+yNfSYmi06DzAqyOPMdVGAGY7j+pNXOPXFJgKMKB7Vk+JtXj0jTy5w1xJkRJnv6/QV9bFW0Pzxu5R8Y+If7OiNpaENdsOT/wA8x6/WvO2d5MvI5d2OWYnJNLNNJcTPPKxd3OWYnrTMcYq7Et2Gqdp74zVfTZry4uJbN4NHtHjy32jUmbY4zwF7Z9sVv6LP4Xiso4tX0LVrm4UYea21TYH99rDj8DVHWdQ8Mrc4sND1+OPAyr6gGIP1AosCMXVbc2t7bW6RaRdNMdzSafKzRgdwQeAe9TTWMEY3I5iz3U9amTUtFLjdpd8D28zUCP5LXSaD4m0/SIlm07wjphvwf3d3dXDzlPcIQB+NKyE2cncaRILZnljvsbSVMkTKpP1IxXTX1poVt4W8yHT9Rt9RjiV1mN7uikJ6fI6g4Pt+FXX+IXjcSvOdfmdjk+UYI2iHsFI4qtq/iBdU8PRiK6sXmvJR9oigRozGECMGKq2wZYsAMdjSasx7FXw3c/YtdtZ3OFVwr/Q8V6Fq6GO6hk3nZMpiIyACy/Mv6FgPrXlm7D8dzwfSvSrG6fU/CiXUZb7TEgbKdd6enuRkfjWdemqlNx7muFrOlWjUXRiUoUtkAE8EnHYAcmprW2N1bxT28iyrKAVWON2Y59Bt5ro/Dvhq5aVLjUFaCLoYN2Wl54DY6LwPl6nvivnKeCqSlaSsj7PEZth6cLwldliximg8IMkUXl3mquIYVAOR5mEQfguWr2nT7WOx0+3soQBHbxLEg9lAA/lXCeDLP+3PEP8AbMmP7O0xmjtT2muOjyD1VR8o9yfSvQVztHfivb0Ssj5Bycnd9TI8Y6j/AGX4X1G+BCtHAVjJPG9vlX9SK8B1LULu9W2gubqaeGyi+z2wkxlIweF4r03436iyafZ6VE2Gd/tEw3AfKvyrx3yzdPavJq8rMKl2oH0WRYdKMqr9EFFFFeafQhRRRQAUUUUAFFFFABSjrSUo60McdxD1ooPWihbA9wooooEFFFFABTRbSXWoWgtbkQTQrLKxaLf2VVx9dzfkKdTHhgeeKaWFZGiOVDMwH44IzXRhasaVRTkjizDDzxFB04OzZelj1yFHf+0rJtilsPaMOn0avLtZ1PVtTvWurn7K7fdCAsAoHp1r0KaJZVaMS3Fujgq3kSspwfTJNed674Z13TbofY72W8tZSdkpKgpj++P4T79K9+hjqVZ2Tt6nyOKyvEYaPNJXXkVfNvV4NtCf92X/AOtSefcZwbJs+qyKabd6X4psovMlhlMR/wCWixK6H8RWY9/qMfyyGHjjDREH+dd1zzLM1WupNvNncKP9lQf6003kYUb4Z057xH+ldVeeAPHq6Ra6vp3h2bVtOuIFlW4slE6HI6ZjLHj0IzXG319e6bcNbahp8lpOp5jlLIw/BgKLoVmWJbqyddkuDnpuRhj9Kq7o4sfZtRjQDna5qIa9EVzJbsR/syg1NFq1o4A+zysScBVUOT+AougsxWu7kAqxgkyMZSQU3R43jmbeu3K4zkHJroF8NarLZLdDw9cLGwyPMiRW/FScj8RWPqVmbCF5bvRZ4Y4yA8hiwoycDke9R7SDdrmjo1EruLLwHJ4711/w4vglzPp78JIu9c9yOD+leVz3dnJEPIDQnIOdzDj86S0vZ7eRJ7a+uInXkMshzVXRCR9o/B+W2vfCT6XchJH0y4e3AxyUPzxn/vlv0ro9b8Pw31j9ms3Fl5jgSyouXEf8QU/wsRxntXzX8B9X167bW5G1y5jDeSC5RZVfGfvDjjkDgg17Lpetajb3ccNzKqvKD5M8LEw3GB8wweVYf3T25Ga5JbnRHY9E06ztbCxis7OFYoIVCIg/hA7UX9ylnaPcNgY+UZ7mqeh6ql/GUdVjlUfdB+971xPxc8QLDB/ZsM2x5sxqwPK8fO34Dge5FZSdrs0jFyajHdnCeNNdm1zWbi6KhYHZRCP+maAqv5ncfxrCpWO5icADsB2HYUleBWqOpNyZ91haCw9GNNdAooorI6AooooAKKKKACiiigApR1pKUdaGOO4h60UHrRQtge4UUUUCCiiigAooooAKOc5BoooAAsYcOE8ts8tCxjJGMY+XjH4Vn6hpNrfRBLlIZmL5dpbdTxntt2kn6mtII5Rn2NtQZY44Ue9Vfttn3uocf74rrp4jERXutnnVsHgpv30r/cYw8OvYh10a/vrJHPzLb3kkAP4Amm2nhiFpzLeyM7HrJI5mc/UnB/WtxLy1kcIlzEzscBQ4yasSq0JUSjyywyobgkeorb69iV/wxzrKsC9vzMFvCulSH96m5Q+QEXZlfQnkg/Q1p6Tp1hpIX+zLG3tXA5ljQeY3Ocluufyq3tbGdpx9KTI9a5qmKrT0lI7KGAw1LWEUBGSWPJPUnk1keMdOu9T8NXdtbRkhUadjjODEpkx+IBrXq2M2vhvXdSMp2R6VcoY8dGbYgbP/AAMirwKvXiZZvPlwkrddDwvTbW7uLXEFndTDO3ekDMPboMd6+o/g34b03UfDKvqFlDcKhO1XjBBO4+3oBXI/CiM6Z8KY7hjgvHPOffrj/wBBr1r4P2n2bwPZLjEhRdzepAFe/UndHxUImofCmgJA8drplvZlzkm3QIc49q47xBoV1BIbJn2s7CSzuOgWRfuHPbng+xNemkZqrq9hHqNhJbSdxlGzyrdiKyUi7HFaRqO60h1FT9ncRky548phw4P0II/CvNtd1H+1tSe+y5DZWPd2TPH59T9R6VveM0v7J7myljItbzMk7LwVlUgMmfR/lf8AOuT6815+Orcq5F1PeyTCKUnWl02CiiivKPpgooooAKKKKACiiigAooooAKUdaSlHWhjjuB60lKaSktipqzCiiimQFFFFABRRRQAU+GKWeURQxvI5zhUGSeMnj6Uymz3F3a2881jI6XIhdYyn3uVIIH1BIqoq7SIqNxg2tz3v4Z+D9Fg8M2ura0LaTULpBKBeJu8pCAUVAcjdjGT17dq1fF+s+H9GscXU8HmdYoYYgzy/RfQepwBWV4w1yHRfD63UIRwkMUVumcKWZRtz7AZP0Brzf4f+CdU+IDt4k8Q3Vzb6RO25APlkvB2P+ynoPTp619VCOlj87nJylzS3Y3W/iF9uuGg0zR7V5egjhtRdSt/JB+G6s2XwT471sCYeESqt8yyXFxHbt+ACqRX0HoGhaNoFstvo+m21lGvH7tfmb3ZjyTWiuC5HAP0xzWnIiLny5qnw68a6ciXV9oGoS2sQLM8GpfaRAD1byy2SMDnGDVq00vTdRZ9Ne+njvbUK2y2ufkaN1DK4yMkEc89Oa9d+JPjq00rTLrT9PkWa/IMbuvK25bjqPvSH+FRn3wK+YPHDXHh7xPZ6lA8sGox24ec7v3ce0fJCT0P7vt71lKEW7NGkZzjqm0enT+Fw8Hlx6jJDsbOfIRmPHQn0rkPHd7HovhjxPprSJJJPb2tsrpGVLBnLnOSeen4VNc/GDRmtU+w6dczXTbQIXKovTn5uf5V594p8THxLqUlr9ie3mvL2A7d+8BQNoBNQqMYu6iW8RUmuWUm16nsCW4sPhPb26ghvsEUIB65kwp/9Cr2TwXF5Phq0XGMgn8On9K8q8UoEstO09D8kl7BHj/ZX5j/6DXsGgLs0WzXGP3QP581M9hRLtLRRWZZz/jzQ/wC3PDlxbw5F1H++tyO7KOV/4EuR+VeEuFDsqOHUHhgCMj1wa+lQWSQSIcMvI+vavGPifokemeKJTaQSJbXMbXiME/doCwDJu6Aq5PHoQa5cZRdSKcVqj1coxcaFRwm7J/mchRRzx79D60V5G2h9YmmroKKKKQBRRRQAUUUUAFFFFABSjrSUopMuCuxabTqQ0kzScbq4lFFFUYBRRRQAUUUUAFA4OaKKALuq65ql1plvpszNc6fFJj7OqZkCFDHtRuvG4nnp04r1LSPiSNJ0210/UNGCtbxrD8lwsGAoAB2S4xwOxIryFfXbuXoQehB7H610eleMvEmmWCxS351FEUlRd2yyMig8KOVZuPQ9BXtYLFtrlm9T5XNsuUJKdFadT0C7+LtkkBki0+3XHUyagjge5EQY1wHiH4wS61FJarrltY2x4IgZooz9X5lk/wCAhQam1+98c+JdOl09bGK2t7lDGzraJBtB7/M7EfhmuNT4O62qIF1rTWO0bj5Tj/8AXXp8z6ngWI9Q8YWVs6L4ds7jXdQKkCYQFLe3B6+WmOCevqe5NcX43g1+7uNPg1K2kjeYs8VqWy7k8tLJjk9vQYAFdtL4B1rQp1jHiZo1kG5haRshPbqTWnpGi2emSNcIJJ7yQYkuZ3LSMPTJ6D2FO6KOA/4QzR5ILcabrqx6gjAubldqsSDkBSAayP8AhHr3R/Huj2+oXEWyR1l81ThcKc85r2W4toLqMxzwxzKeodQ1c9q2l2cdzBHZW/8AaMiSB00wqZifUxjkqQPwo5m9GS4pamxaalHrHiDTY4ZGljhEsxfBwcALxnqMt1r6Bsl2WcKYxtjUY/CvA/DbSW+ovqWr6XqVq/EUVt9hlzFGGyQWVSMn24Fek/8ACytFJxLBcWwHZ0ZT/wCPLXPM1gdzRXEw/Evwu5w18in0Mq5/nV+Dx34ZlHGoofTDA/1rMs6YisvxGpSwj1SJTJNpUhuNgHLwniZMdztww/3agi8VaFIcrqEePerkOu6Sx3LewP7H06Y6VSbRLSZh+JvAOkaxbNe6OIbW5lj3xsg/cS5GQWUdDz94YryLWbGPTrkWJll+3QKBfQSR7fIkJ4AIJDqRyGHWvcfA17bj7doaSrINNlH2c7slrd/mjI+nK/8AAa4747aHbtNpPiKD5LlJTa3Sg482AgtzjqUILD6VjiMMqyv1O7A4+eFmk37vY8xopWBVipBBBxgjBpK8I+1TvqFFFFIAooooAKKKKACnUgpals3hGyCiiikWIaSnUhFUmYzhbVCUUUUzMKKKKACkkkWKGWRo/MIjbauSCW7AY7k8fjS1q+D1MvizSbTbuS6vI4pARkbd27/2UVrRjzVIp9zDFTdOjKS6I9p8A+A/DL+FtO1G8shqFxd2kU0jSsdo3KGACggYGSMnmtHU/hj4Lv1Jl0yWBihj3Q3MisFPYckD8KR9O13w4JD4evLO404uzrp98GCwljkhJF5C56AggUq+LPEkQJvPCPnEd7PUo2z9A4U19JyxWiPgnOTd29SKT4a6eB/o/iDxDDjpm7EmPwK1GfhsMfL4t1tT6skLfzWrv/CbyL/rvCXiFPUpFHJ/6C1Kvjq3/j8N+J1H/YPz/JqROpzGo/CG4u7xpW8aaiy9AJLOFv1wKrXHwbEab38Xam698WsC4/SuxHj3Tgf3mi+JI/ZtMbn8jTbnxzpE1uYxY64hP97TZOKltgclbfCjQEx9s1HV7z1DXOxT9QoFdV4f0DRdCjMekaZb2e4fMyJ85/3mOSfzqr/wmGhng/2mPf8As2b/AOJoPi/w+BktqjegXTJs/qKV5MvQ3mLZ4ZvzphQN95QfqM1iL4u0knEOl+I7g/7GmMB+pFO/4SSWQkW/hPXZPTzTFD/6E1TZjNWa0tJBiS1t3z13Qr/hVC48N+GrjJudA0iUnu9ohP8AKqraz4imP7jwvawD1u9S5H4RoaaZfF8p/wCPjQLIf7FrJMw/FmA/SqSAZJ4D8HMdx8NaWoP923C/yxVS7+HPgoqXl0dLde7JcSRgfk1W20/XpwVvPF2obT1W0hitx+YUn9arr4T0Rn8y8gn1J/W+uHnH/fLHb+lPQllLRJPAnhOa5j0Mtd3kuEdLVpLuVgOQu7kDB7ZFQeJBqGqWN5rus2gsLSys5jaWbuGkMjIV8yTHAODgKPXmustre3toxFaQRwIB9yGMKMewHavPfip4ptXtf7D06dZXMga4dDlQFOQmRxnOCfpROapx5mXSoyrTUI7s83vF2XcyFw+1yNwOQ3vUVB5JJ6nmivmm7u59/CPLFLsFFFFIoKKKKAClFAFLSbNIQvqwoooqTYKKKKACiiigBCKSnUU0zOUE9htFLijFVczcGhK6b4Z3UFt4y0szyIga8hChv4jk4rmsU6KR4pA6Hkdj0PtWtGoqdRS7HNiqEq1GVNdUfVeoAi0fPBCisftuw3HoK8TsPiB4ptLc2w1FpoQAqpNGshUd/mIz9PSsHVNU1XU5TLf6jdyyFtwZZ3j2j+6AhAA9q9aWPopXTufMwyXFN2asfRZDAYCsfcCkHAye/rXzwdY1JVxb3c9qP+mMzj+bGrFj4l8Q2zlm13VJlI4RrnAH5CpWYUnvcbyPE+R7/lT/AAg0u70OPpXhL+NPFGT5Wrzxj/aCv/MUz/hNvGg6a/x72cR/pVfXqPcj+xcX2/E953H+8fzpCfUk/jXg58ceNj/zH1HP/PhF/hQfGvjFj+811yPRLaNP1Ao+vUO/4B/YuL7fie7HJHJJpwDbRkFR6kV4Hd+K/EdxEFGs6jC+eXjuMZHpjGKzrnUNQuYfLuL+9kOclzcyBj+TVMswpLbU0jkmJe9kfRFxdWsILS3VtCoGSXkC4rKm8V+HI5TCur2s0o/ggYyt/wB8oCa8Em/feX5qo5iOUZlBYfj1pSzmQy7m8w9Wzgn8aylmS6I6IZBO3vT/AAPYtZ+Ieladdm1NjqbS7N4Elv5KkduXx1+lc5qnxO1CW3J02xtbZ2U7RcbpWU9twGB+RNefsXY5dix9ScmkwaxnmNR/Ckjrp5HRj8V2bOq+J9b1Pct3qNxJGT/qw3lpjHTauB15rG/kOgx0owaMGuSpWnU+J3PSo4WnRVqcbBRRg0YNZ3N7MKKXFAFFylBsSlxS0UmzRQSCiiikWFFFFAH/2Q=="><h1>ORGANOSCOPE<small>organoid measuring &middot; test version 0.6 &middot; your photos never leave this computer</small></h1>
+<nav><button data-t="load" class="on">1 Load photos</button><button data-t="review">2 Review</button><button data-t="export">3 Save data</button><button data-t="stats">4 Statistics (optional)</button><button data-t="help">Help</button></nav></header>
+<main>
+<section id="load" class="on">
+ <div class="card"><h2>Load one plate's photos for one day</h2>
+  <label>Day<select id="day"><option>D0</option><option>D2</option><option>D4</option><option>D6</option></select></label>
+  <label>Plate<select id="plateSel"><option>EO</option><option>E+M</option></select></label>
+  <label>Well order<select id="layout"><option value="t2">Trial 2 pattern (B2 to G11, row E stops at 6)</option><option value="p96">Whole plate, across each row (A1 to H12)</option><option value="none">No wells: use the photo file name</option></select></label>
+  <label>First photo is well<input type="text" id="firstWell" value="B2" style="min-width:0;width:90px"></label>
+  <div id="drop"><b style="font-size:17px">Drop your photos anywhere on this page</b><br>A folder, loose photos, or the .zip file that Google Drive downloads all work.<br>
+   <button class="b" id="pickDir" type="button" style="margin:12px 4px 8px">Choose a folder</button><button class="b" id="pickFiles" type="button" style="margin:12px 4px 8px">Choose photos or a zip</button><br>
+   <span class="mut">Photos get wells in file-number order, starting at the well you typed above. You can load one photo at a time or a whole folder, and you can rename any well afterwards.</span></div>
+  <input id="files" type="file" accept="image/*,.zip,application/zip" multiple style="display:none">
+  <input id="dir" type="file" webkitdirectory multiple style="display:none">
+  <p id="loadmsg" class="mut"></p><progress id="prog" value="0" max="1" style="display:none"></progress>
+ </div>
+ <div class="card"><h2>Loaded so far</h2><div id="batches" class="mut">Nothing yet.</div></div>
+ <div class="card" id="wellsCard" style="display:none"><h2>Well names</h2><p class="mut">Type over any well name. "Number the rest from here" continues the sequence down the list from that photo.</p><div id="wells"></div></div>
+</section>
+<section id="review">
+ <div id="stage"><canvas id="view"></canvas><div id="hint"></div><div id="loupe"><div class="lt">Clean view of the outline you are fixing</div><canvas id="loupeCv" width="520" height="520"></canvas><div class="lb"><span id="loupeTxt"></span><button class="b" id="loupeDone">Done</button></div></div></div>
+ <div id="side">
+  <div class="row"><select id="batchSel" style="min-width:0;flex:1;margin:0"></select></div>
+  <div id="plate"></div>
+  <div><input type="text" id="wellEdit" title="Click to rename this well" value=""><span id="wellDay"></span></div><div class="mut" id="photoname"></div>
+  <div id="count"></div><input type="text" id="noteEdit" placeholder="Note about this well (optional)" style="width:100%;min-width:0;margin:0 0 8px;font-size:13px"><div id="list"></div>
+  <button class="b big" id="accept">Accept and next &nbsp;<kbd>Enter</kbd></button>
+  <div class="row" style="margin-top:8px"><button class="g" id="prev">&larr; Back</button><button class="g" id="next">Next &rarr;</button><button class="g" id="skip">Nothing usable</button></div>
+  <div class="grp">Tools</div>
+  <div class="row"><button class="g tool on" id="tool_select" title="Select: click outlines, move and reshape"><svg viewBox="0 0 30 24"><path d="M9 3 L9 19 L13.5 15 L16.5 21.5 L19 20.3 L16 14 L22 14 Z" fill="#1B1B1B"/></svg>Select</button><button class="g tool" id="tool_oval" title="Draw an oval"><svg viewBox="0 0 30 24"><ellipse cx="15" cy="12" rx="11" ry="8" fill="none" stroke="#1B1B1B" stroke-width="2"/></svg>Oval</button><button class="g tool" id="tool_poly" title="Draw a polygon, point by point"><svg viewBox="0 0 30 24"><path d="M5 9 L14 3 L25 8 L22 20 L9 21 Z" fill="none" stroke="#1B1B1B" stroke-width="2"/><rect x="3" y="7" width="4" height="4" fill="#D6AA2C" stroke="#1B1B1B"/></svg>Polygon</button><button class="g tool" id="tool_free" title="Trace freehand"><svg viewBox="0 0 30 24"><path d="M6 13 C4 5 13 2 16 7 C19 2 28 6 24 13 C27 19 18 23 14 19 C9 23 4 19 6 13 Z" fill="none" stroke="#1B1B1B" stroke-width="2"/></svg>Freehand</button></div>
+  <div class="grp">Fix the outline you clicked</div>
+  <div class="row"><button class="g" id="editBtn" disabled>Fix by hand</button><button class="g" id="tightBtn" disabled>Re-measure tighter</button><button class="g" id="looseBtn" disabled>Re-measure looser</button></div>
+  <div class="grp">The blue shape you are fixing</div>
+  <div class="row"><button class="g" id="ovalBtn" disabled>Make it an oval</button><button class="g" id="freeBtn" disabled>Make it a free shape</button><button class="g" id="delBtn" disabled>Delete it</button></div>
+  <div class="grp">View</div>
+  <div class="row"><button class="g" id="allBtn">Show everything found</button><button class="g" id="fitBtn">Fit photo to screen</button></div>
+  <div class="row"><button class="g" id="resetBtn">Reset this well</button><button class="g" id="clearBtn">Clear all</button></div>
+  <p class="mut"><b style="color:#0a8a2a">Green</b> = measured. <b style="color:#b98a00">Yellow</b> = found, not measured. <b style="color:#0090b8">Blue</b> = drawn or fixed by you.<br>Click an outline to switch it on or off. If one is wrong, click it and choose <b>Fix by hand</b> (you get dots to drag and a clean pop-up view) or <b>Re-measure</b> to let the program try again.</p>
+ </div>
+</section>
+<section id="export">
+ <div class="card"><h2>Raw data</h2><p class="mut">One row per outlined organoid: Day, Plate, Well, Photo, number, Area, Mean, Min, Max (pixels and gray levels, the same columns as ImageJ).</p>
+  <div class="row"><button class="b" id="csvRaw">Save raw data (.csv)</button><button class="g" id="csvWell">Save one-line-per-well summary (.csv)</button></div><div id="expmsg" class="mut"></div></div>
+ <div class="card"><h2>Audit pictures</h2><p class="mut">Every photo with its outlines and numbers drawn on it, plus both data files, in one zip. Anyone can check any number against its picture later.</p>
+  <button class="b" id="zipBtn">Save audit pictures (.zip)</button> <progress id="zprog" value="0" max="1" style="display:none;width:240px"></progress></div>
+ <div class="card" style="border:2px solid var(--gold)"><h2>Feedback file (for improving the program)</h2><p class="mut">One small file that records what the program outlined and what you changed: outlines you dropped, added, fixed or drew, plus your notes. Text or email it back and the program gets tuned on exactly what you corrected. It contains no photos.</p>
+  <button class="b" id="fbBtn">Save my feedback file</button> <span id="fbmsg" class="mut"></span></div>
+ <div class="card"><h2>Preview</h2><div id="preview"></div></div>
+</section>
+<section id="stats">
+ <div class="card"><h2>Statistics (optional)</h2><p class="mut">Needs the same plate loaded for two days. Growth = median area on the last day divided by median area on the first day, per well. Groups follow the Trial 2 plate map. Both the ANOVA and the Tukey test are shown; use whichever your lab wants.</p>
+  <label>Plate<select id="stPlate"></select></label><label>First day<select id="stA"></select></label><label>Last day<select id="stB"></select></label>
+  <label style="vertical-align:bottom"><input type="checkbox" id="stAll"> include wells not yet accepted</label>
+  <div class="row"><button class="b" id="stRun">Run statistics</button><button class="g" id="stCsv" disabled>Save statistics (.csv)</button><button class="g" id="stPng" disabled>Save chart (.png)</button></div><div id="stmsg" class="mut"></div></div>
+ <div class="card" id="stOut" style="display:none"><canvas id="chart" width="1040" height="420" style="width:100%"></canvas><div id="stTables"></div></div>
+</section>
+<section id="help"><div class="card"><h2>How to use Organoscope</h2>
+<ol><li><b>Load photos.</b> Pick the day and plate, type which well the first photo is (it does not have to be B2), then drop your photos anywhere on the page, or use the Choose buttons. One photo, a whole folder, or the .zip file from Google Drive all work. Wells count up from there, and every well name can be changed afterwards.</li>
+<li><b>Review.</b> Each photo appears with up to 10 of the largest organoids outlined in green. If it looks right, press <kbd>Enter</kbd>. Click a green outline to drop it, a yellow one to add it. If an outline is wrong, click it, then <b>Fix by hand</b> (an oval with 8 dots you drag, like ImageJ, plus a pop-up showing the clean outline) or <b>Re-measure tighter / looser</b> to let the program try again. To measure one yourself, pick Oval, Polygon or Freehand; anything you draw can be moved and reshaped. Aim for 5 to 10 per well.</li>
+<li><b>Save data.</b> Save the raw data file and the audit pictures. The raw file opens in Google Sheets or Excel.</li>
+<li><b>Statistics</b> are optional: load a second day for the same plate and the program works out growth, the bar chart, ANOVA and Tukey.</li></ol>
+<p><b>Handy keys (optional):</b> <kbd>Enter</kbd> accept and next &middot; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> back and next &middot; <kbd>Delete</kbd> remove the selected shape &middot; <kbd>Esc</kbd> back to Select &middot; scroll = zoom &middot; drag = move the photo.</p>
+<p class="mut">This is a test version, not an official lab tool. Areas are in pixels. Your accept and reject choices are remembered on this computer if you reload the same photos. Nothing is uploaded anywhere.</p></div></section>
+</main><div id="toast"></div>
+<script>/* MOZ-3000 measuring engine. Pure JavaScript, no dependencies.
+   Runs the same in a web browser (the app) and in Node (batch scoring).
+   Input: RGBA pixels of one well photo. Output: outlined candidate organoids with areas in pixels. */
+(function (root) {
+  'use strict';
+
+  var DEFAULTS = {
+    scale: 2,          // work at half resolution, report areas in full-resolution pixels
+    rimMargin: 16,     // stay this many (half-res) pixels inside the well edge
+    bgRadius: 36,      // background smoothing radius
+    kDark: 3.2,        // darkness threshold in noise units
+    minDark: 3.0,      // ...and never below this many gray levels
+    kEdge: 4.5,        // edge-strength threshold in noise units
+    minArea: 350,      // smallest object reported, full-res pixels
+    maxAreaFrac: 0.08, // largest object as a fraction of the well
+    maxElong: 2.3,     // long thin things are fibres and scratches
+    minFill: 0.72,     // how well the shape fills its best-fit ellipse
+    bubbleDark: 115,   // darker than this anywhere = air bubble
+    bubbleRing: 30, bubbleMean: 11, bubbleCore: 25, // a dark ring with a centre brighter than the background = air bubble    // darker than this = air bubble, not an organoid
+    sharpK: 4.3,       // in-focus test, in noise units
+    minPeak: 9.5,      // must be at least this much darker than background somewhere
+    tighten: 0.38,     // outline sits where darkness falls to this fraction of the object's peak
+    keepFrac: 0.45,    // if tightening would lose most of a shape (thin-walled cyst), keep the original
+    singleFill: 0.9, singleElong: 1.7, clumpArea: 6000, // what counts as one whole round organoid
+    split: true, splitMinR: 6, splitNeck: 0.78, shave: 0.22, // separate touching organoids
+    bigArea: 6000,     // large organoids get a gentler focus test (blurry big ones still count)
+    pickMin: 5, pickMax: 10
+  };
+
+  function boxBlur(src, w, h, r) {
+    var tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    var x, y, i, a, b, P = new Float64Array(Math.max(w, h) + 1);
+    for (y = 0; y < h; y++) {
+      i = y * w; P[0] = 0;
+      for (x = 0; x < w; x++) P[x + 1] = P[x] + src[i + x];
+      for (x = 0; x < w; x++) { a = x - r < 0 ? 0 : x - r; b = x + r + 1 > w ? w : x + r + 1; tmp[i + x] = (P[b] - P[a]) / (b - a); }
+    }
+    for (x = 0; x < w; x++) {
+      P[0] = 0;
+      for (y = 0; y < h; y++) P[y + 1] = P[y] + tmp[y * w + x];
+      for (y = 0; y < h; y++) { a = y - r < 0 ? 0 : y - r; b = y + r + 1 > h ? h : y + r + 1; out[y * w + x] = (P[b] - P[a]) / (b - a); }
+    }
+    return out;
+  }
+  function toF(mask) { var f = new Float32Array(mask.length); for (var i = 0; i < mask.length; i++) f[i] = mask[i]; return f; }
+  function dilate(mask, w, h, r) { var b = boxBlur(toF(mask), w, h, r), o = new Uint8Array(mask.length); for (var i = 0; i < o.length; i++) o[i] = b[i] > 1e-6 ? 1 : 0; return o; }
+  function erode(mask, w, h, r) { var b = boxBlur(toF(mask), w, h, r), o = new Uint8Array(mask.length); for (var i = 0; i < o.length; i++) o[i] = b[i] > 1 - 1e-6 ? 1 : 0; return o; }
+
+  // connected components. conn8=true for objects, false for background/holes
+  function label(mask, w, h, conn8) {
+    var lab = new Int32Array(w * h), n = 0, stack = new Int32Array(w * h), comps = [];
+    for (var s = 0; s < w * h; s++) {
+      if (!mask[s] || lab[s]) continue;
+      n++; var sp = 0; stack[sp++] = s; lab[s] = n;
+      var area = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, border = 0;
+      while (sp) {
+        var p = stack[--sp], x = p % w, y = (p - x) / w; area++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) border = 1;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue; if (!conn8 && dx && dy) continue;
+          var xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          var q = yy * w + xx; if (mask[q] && !lab[q]) { lab[q] = n; stack[sp++] = q; }
+        }
+      }
+      comps.push({ id: n, area: area, x0: x0, x1: x1, y0: y0, y1: y1, border: border });
+    }
+    return { lab: lab, comps: comps };
+  }
+  function fillHoles(mask, w, h, maxHole) {
+    var inv = new Uint8Array(mask.length), i; for (i = 0; i < inv.length; i++) inv[i] = mask[i] ? 0 : 1;
+    var L = label(inv, w, h, false), fill = new Uint8Array(L.comps.length + 1);
+    L.comps.forEach(function (c) { if (!c.border && c.area <= maxHole) fill[c.id] = 1; });
+    var out = new Uint8Array(mask); for (i = 0; i < out.length; i++) if (fill[L.lab[i]]) out[i] = 1; return out;
+  }
+  function median(arr) { var a = Array.prototype.slice.call(arr).sort(function (p, q) { return p - q; }); var n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : 0; }
+
+  // trace the outer boundary of one labelled object (Moore neighbour tracing)
+  function trace(lab, w, h, id, sx, sy) {
+    var dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    function at(x, y) { return x >= 0 && y >= 0 && x < w && y < h && lab[y * w + x] === id; }
+    var pts = [], x = sx, y = sy, d = 6, guard = 0;
+    do {
+      pts.push(x, y);
+      var found = false;
+      for (var k = 0; k < 8; k++) {
+        var nd = (d + 6 + k) % 8, nx = x + dirs[nd][0], ny = y + dirs[nd][1];
+        if (at(nx, ny)) { x = nx; y = ny; d = nd; found = true; break; }
+      }
+      if (!found) break;
+    } while ((x !== sx || y !== sy) && ++guard < 20000);
+    return pts;
+  }
+
+
+  // split organoids that touch: find the centre of each round lobe, cut along the necks between them
+  function splitTouching(mask, w, h, minR, neck, shave) {
+    var L = label(mask, w, h, true), lab = L.lab, out = new Uint8Array(mask), INF = 1e6;
+    L.comps.forEach(function (c) {
+      if (c.area < 300) return;
+      var x0 = Math.max(0, c.x0 - 1), y0 = Math.max(0, c.y0 - 1), bw = Math.min(w - 1, c.x1 + 1) - x0 + 1, bh = Math.min(h - 1, c.y1 + 1) - y0 + 1, D = new Float32Array(bw * bh), x, y, i;
+      for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) D[y * bw + x] = lab[(y + y0) * w + x + x0] === c.id ? INF : 0;
+      for (y = 1; y < bh - 1; y++) for (x = 1; x < bw - 1; x++) { i = y * bw + x; if (D[i]) D[i] = Math.min(D[i], D[i - 1] + 1, D[i - bw] + 1, D[i - bw - 1] + 1.414, D[i - bw + 1] + 1.414); }
+      for (y = bh - 2; y > 0; y--) for (x = bw - 2; x > 0; x--) { i = y * bw + x; if (D[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + bw] + 1, D[i + bw + 1] + 1.414, D[i + bw - 1] + 1.414); }
+      for (i = 0; i < D.length; i++) if (D[i] >= INF) D[i] = 1;
+      // shave off thin bits stuck to the outline (debris, gel strands): keep only what lies near the solid core
+      var maxD = 0; for (i = 0; i < D.length; i++) if (D[i] > maxD) maxD = D[i];
+      if (maxD > 5) {
+        var rr = Math.max(1.5, Math.min(7, shave * maxD)), C = new Float32Array(bw * bh);
+        for (i = 0; i < C.length; i++) C[i] = D[i] > rr ? 0 : INF;
+        for (y = 1; y < bh - 1; y++) for (x = 1; x < bw - 1; x++) { i = y * bw + x; if (C[i]) C[i] = Math.min(C[i], C[i - 1] + 1, C[i - bw] + 1, C[i - bw - 1] + 1.414, C[i - bw + 1] + 1.414); }
+        for (y = bh - 2; y > 0; y--) for (x = bw - 2; x > 0; x--) { i = y * bw + x; if (C[i]) C[i] = Math.min(C[i], C[i + 1] + 1, C[i + bw] + 1, C[i + bw + 1] + 1.414, C[i + bw - 1] + 1.414); }
+        for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) { i = y * bw + x; if (D[i] && C[i] > rr + 0.8) { D[i] = 0; out[(y + y0) * w + x + x0] = 0; } }
+      }
+      var cand = [];
+      for (y = 2; y < bh - 2; y++) for (x = 2; x < bw - 2; x++) { i = y * bw + x; var v = D[i]; if (v < minR) continue; var mx = true; for (var dy = -2; dy <= 2 && mx; dy++) for (var dx = -2; dx <= 2; dx++) if (D[i + dy * bw + dx] > v) { mx = false; break; } if (mx) cand.push([v, x, y]); }
+      cand.sort(function (a, b) { return b[0] - a[0]; });
+      var seeds = [];
+      for (var k = 0; k < cand.length && seeds.length < 10; k++) {
+        var p = cand[k], keep = true;
+        for (var j = 0; j < seeds.length && keep; j++) {
+          var q = seeds[j], n = Math.ceil(Math.hypot(p[1] - q[1], p[2] - q[2])), mn = INF;
+          for (var t = 0; t <= n; t++) { var xx = Math.round(p[1] + (q[1] - p[1]) * t / (n || 1)), yy = Math.round(p[2] + (q[2] - p[2]) * t / (n || 1)); mn = Math.min(mn, D[yy * bw + xx]); }
+          if (mn >= neck * Math.min(p[0], q[0])) keep = false;
+        }
+        if (keep) seeds.push(p);
+      }
+      if (seeds.length < 2) return;
+      var own = new Int8Array(bw * bh).fill(-1);
+      for (y = 0; y < bh; y++) for (x = 0; x < bw; x++) { i = y * bw + x; if (!D[i]) continue; var best = 0, bv = INF; for (var s2 = 0; s2 < seeds.length; s2++) { var e = Math.hypot(x - seeds[s2][1], y - seeds[s2][2]) - seeds[s2][0]; if (e < bv) { bv = e; best = s2; } } own[i] = best; }
+      for (y = 1; y < bh - 1; y++) for (x = 1; x < bw - 1; x++) { i = y * bw + x; if (own[i] < 0) continue; if ((own[i + 1] >= 0 && own[i + 1] > own[i]) || (own[i + bw] >= 0 && own[i + bw] !== own[i] && own[i + bw] > own[i]) || (own[i + bw + 1] >= 0 && own[i + bw + 1] > own[i]) || (own[i + bw - 1] >= 0 && own[i + bw - 1] > own[i]) || (own[i - 1] >= 0 && own[i - 1] > own[i]) || (own[i - bw] >= 0 && own[i - bw] > own[i])) out[(y + y0) * w + x + x0] = 0; }
+    });
+    return out;
+  }
+
+  // re-measure ONE organoid inside a small crop. frac = how dark (relative to the darkest part) a pixel must be to count.
+  function refit(rgba, W, H, sx, sy, frac) {
+    var s = 2, w = Math.floor(W / s), h = Math.floor(H / s), N = w * h, i, x, y, gray = new Float32Array(N);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var a = 0; for (var yy = 0; yy < s; yy++) for (var xx = 0; xx < s; xx++) { var p = ((y * s + yy) * W + x * s + xx) * 4; a += (rgba[p] + rgba[p + 1] + rgba[p + 2]) / 3; } gray[y * w + x] = a / (s * s); }
+    var gs = boxBlur(gray, w, h, 1), edge = [];
+    for (x = 0; x < w; x++) for (y = 0; y < 4; y++) { edge.push(gs[y * w + x], gs[(h - 1 - y) * w + x]); }
+    for (y = 0; y < h; y++) for (x = 0; x < 4; x++) { edge.push(gs[y * w + x], gs[y * w + w - 1 - x]); }
+    var bg = median(edge), cx = sx / s, cy = sy / s, R = 0.38 * Math.min(w, h), vals = [];
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < R * R) vals.push(bg - gs[y * w + x]);
+    vals.sort(function (p, q) { return p - q; }); var peak = vals[Math.floor(vals.length * 0.97)] || 0; if (peak < 3) return null;
+    var m = new Uint8Array(N); for (i = 0; i < N; i++) m[i] = bg - gs[i] > frac * peak ? 1 : 0;
+    m = erode(dilate(m, w, h, 1), w, h, 1); m = fillHoles(m, w, h, N); m = splitTouching(m, w, h, 6, 0.78, 0.22);
+    var L = label(m, w, h, true), best = null, bd = 1e9;
+    L.comps.forEach(function (c) { if (c.area < 40) return; var inb = cx >= c.x0 && cx <= c.x1 && cy >= c.y0 && cy <= c.y1, d = Math.hypot((c.x0 + c.x1) / 2 - cx, (c.y0 + c.y1) / 2 - cy) - (inb ? 1e4 : 0) - (L.lab[Math.round(cy) * w + Math.round(cx)] === c.id ? 1e6 : 0); if (d < bd) { bd = d; best = c; } });
+    if (!best || best.border) return null;
+    var sum = 0, mn = 255, mx = 0, n = 0, mxs = 0, mys = 0;
+    for (y = best.y0; y <= best.y1; y++) for (x = best.x0; x <= best.x1; x++) { i = y * w + x; if (L.lab[i] === best.id) { n++; sum += gray[i]; if (gray[i] < mn) mn = gray[i]; if (gray[i] > mx) mx = gray[i]; mxs += x; mys += y; } }
+    var sxp = -1; for (x = best.x0; x <= best.x1; x++) if (L.lab[best.y0 * w + x] === best.id) { sxp = x; break; }
+    var pts = trace(L.lab, w, h, best.id, sxp, best.y0), poly = pts.map(function (v) { return Math.round((v + 0.5) * s); });
+    return { poly: poly, area: n * s * s, mean: sum / n, min: mn, max: mx, cx: (mxs / n + 0.5) * s, cy: (mys / n + 0.5) * s, x0: best.x0 * s, y0: best.y0 * s, x1: (best.x1 + 1) * s, y1: (best.y1 + 1) * s };
+  }
+
+  function analyze(rgba, W, H, userOpts) {
+    var o = {}, k; for (k in DEFAULTS) o[k] = DEFAULTS[k]; if (userOpts) for (k in userOpts) o[k] = userOpts[k];
+    var s = o.scale, w = Math.floor(W / s), h = Math.floor(H / s), N = w * h, i, x, y;
+    var gray = new Float32Array(N);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var acc = 0;
+      for (var yy = 0; yy < s; yy++) for (var xx = 0; xx < s; xx++) { var p = ((y * s + yy) * W + x * s + xx) * 4; acc += (rgba[p] + rgba[p + 1] + rgba[p + 2]) / 3; }
+      gray[y * w + x] = acc / (s * s);
+    }
+    // 1. find the well: the largest bright region
+    var g1 = boxBlur(gray, w, h, 6), hist = new Float64Array(256);
+    for (i = 0; i < N; i++) hist[Math.max(0, Math.min(255, Math.round(g1[i])))]++;
+    var tot = 0, sumAll = 0; for (i = 0; i < 256; i++) { tot += hist[i]; sumAll += i * hist[i]; }
+    var wB = 0, sumB = 0, best = -1, T = 128;
+    for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = tot - wB; if (!wF) break; sumB += i * hist[i]; var mB = sumB / wB, mF = (sumAll - sumB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; T = i; } }
+    var bright = new Uint8Array(N); for (i = 0; i < N; i++) bright[i] = g1[i] > T ? 1 : 0;
+    var LB = label(bright, w, h, false), big = null; LB.comps.forEach(function (c) { if (!big || c.area > big.area) big = c; });
+    var well = new Uint8Array(N); if (big) for (i = 0; i < N; i++) well[i] = LB.lab[i] === big.id ? 1 : 0;
+    well = fillHoles(well, w, h, N);
+    var inner = erode(well, w, h, o.rimMargin);
+    var wellArea = 0; for (i = 0; i < N; i++) wellArea += inner[i];
+    var res = { width: W, height: H, scale: s, wellArea: wellArea * s * s, objects: [], noise: 0 };
+    if (wellArea < 2000) return res;
+
+    // 2. smooth background inside the well, then "how much darker than background" per pixel
+    var gm0 = new Float32Array(N), wf = toF(well); for (i = 0; i < N; i++) gm0[i] = gray[i] * well[i];
+    var num = boxBlur(boxBlur(gm0, w, h, o.bgRadius), w, h, o.bgRadius), den = boxBlur(boxBlur(wf, w, h, o.bgRadius), w, h, o.bgRadius);
+    var gs = boxBlur(gray, w, h, 1), d = new Float32Array(N), gm = new Float32Array(N);
+    for (i = 0; i < N; i++) d[i] = den[i] > 0.05 ? num[i] / den[i] - gs[i] : 0;
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) { i = y * w + x; var gx = gs[i + 1] - gs[i - 1], gy = gs[i + w] - gs[i - w]; gm[i] = Math.sqrt(gx * gx + gy * gy); }
+    // 3. noise levels (robust), sampled
+    var sd = [], sg = []; for (i = 0; i < N; i += 13) if (inner[i]) { sd.push(d[i]); sg.push(gm[i]); }
+    var md = median(sd), dev = sd.map(function (v) { return Math.abs(v - md); }), sigD = 1.4826 * median(dev) + 1e-3, medG = median(sg) + 1e-3;
+    res.noise = sigD;
+    var tD = Math.max(o.minDark, o.kDark * sigD), tG = o.kEdge * medG;
+    // 4. candidate pixels: clearly darker than background, or on a clear edge
+    var seed = new Uint8Array(N); for (i = 0; i < N; i++) seed[i] = inner[i] && (d[i] - md > tD || gm[i] > tG) ? 1 : 0;
+    seed = erode(dilate(seed, w, h, 2), w, h, 2);
+    seed = fillHoles(seed, w, h, Math.round(wellArea * o.maxAreaFrac));
+    seed = dilate(erode(seed, w, h, 1), w, h, 1);
+    for (i = 0; i < N; i++) if (!inner[i]) seed[i] = 0;
+    var L = label(seed, w, h, true), lab = L.lab;
+    // 4b. tighten each outline to the object itself (drop the soft halo), keep closed rings filled
+    var n0 = L.comps.length, pk = new Float32Array(n0 + 1), a0 = new Int32Array(n0 + 1), a1 = new Int32Array(n0 + 1);
+    for (i = 0; i < N; i++) { var q0 = lab[i]; if (q0) { a0[q0]++; if (d[i] - md > pk[q0]) pk[q0] = d[i] - md; } }
+    var tight = new Uint8Array(N); for (i = 0; i < N; i++) { var q1 = lab[i]; tight[i] = q1 && d[i] - md > Math.max(tD, o.tighten * pk[q1]) ? 1 : 0; }
+    tight = fillHoles(tight, w, h, Math.round(wellArea * o.maxAreaFrac));
+    for (i = 0; i < N; i++) { if (!lab[i]) tight[i] = 0; else if (tight[i]) a1[lab[i]]++; }
+    for (i = 0; i < N; i++) { var q2 = lab[i]; if (q2 && a1[q2] < o.keepFrac * a0[q2]) tight[i] = 1; }
+    tight = dilate(erode(tight, w, h, 1), w, h, 1);
+    for (i = 0; i < N; i++) if (!lab[i]) tight[i] = 0;
+    if (o.split) tight = splitTouching(tight, w, h, o.splitMinR, o.splitNeck, o.shave);
+    L = label(tight, w, h, true); lab = L.lab;
+    // 5. measure each candidate
+    var n = L.comps.length, sx = new Float64Array(n + 1), sy = new Float64Array(n + 1), sxx = new Float64Array(n + 1), syy = new Float64Array(n + 1), sxy = new Float64Array(n + 1),
+      sumD = new Float64Array(n + 1), maxD = new Float32Array(n + 1), maxG = new Float32Array(n + 1), sumGray = new Float64Array(n + 1), minGray = new Float32Array(n + 1).fill(255), maxGray = new Float32Array(n + 1), edgeN = new Int32Array(n + 1), edgeG = new Float64Array(n + 1);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x; var id = lab[i]; if (!id) continue;
+      sx[id] += x; sy[id] += y; sxx[id] += x * x; syy[id] += y * y; sxy[id] += x * y; sumD[id] += d[i] - md;
+      if (d[i] - md > maxD[id]) maxD[id] = d[i] - md; if (gm[i] > maxG[id]) maxG[id] = gm[i];
+      sumGray[id] += gray[i]; if (gray[i] < minGray[id]) minGray[id] = gray[i]; if (gray[i] > maxGray[id]) maxGray[id] = gray[i];
+      if (lab[i - 1] !== id || lab[i + 1] !== id || lab[i - w] !== id || lab[i + w] !== id) { edgeN[id]++; edgeG[id] += gm[i]; }
+    }
+    var objs = [];
+    L.comps.forEach(function (c) {
+      var id = c.id, a = c.area, areaFull = a * s * s;
+      if (areaFull < o.minArea * 0.5) return;
+      var mx = sx[id] / a, my = sy[id] / a, vxx = sxx[id] / a - mx * mx + 1 / 12, vyy = syy[id] / a - my * my + 1 / 12, vxy = sxy[id] / a - mx * my;
+      var tr = vxx + vyy, det = vxx * vyy - vxy * vxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det)), l1 = tr / 2 + disc, l2 = Math.max(1e-6, tr / 2 - disc);
+      var major = 4 * Math.sqrt(l1), minor = 4 * Math.sqrt(l2), elong = major / minor, fill = a / (Math.PI / 4 * major * minor);
+      var edgeSharp = edgeN[id] ? edgeG[id] / edgeN[id] : 0;
+      var why = [];
+      if (areaFull < o.minArea) why.push('tiny');
+      if (areaFull > wellArea * s * s * o.maxAreaFrac) why.push('too large');
+      if (elong > o.maxElong) why.push('fibre or scratch');
+      if (fill < o.minFill) why.push('ragged');
+      var bgHere = sumGray[id] / a + sumD[id] / a;
+      if (maxD[id] > o.bubbleDark || (maxD[id] > o.bubbleRing && sumD[id] / a > o.bubbleMean && maxGray[id] > bgHere + o.bubbleCore)) why.push('bubble');
+      if (edgeSharp < o.sharpK * medG * (areaFull >= o.bigArea ? 0.55 : 1)) why.push('out of focus');
+      else if (maxD[id] < o.minPeak) why.push('too faint');
+      // start tracing from the top-left pixel of the object
+      var sxp = -1, syp = c.y0; for (x = c.x0; x <= c.x1; x++) if (lab[syp * w + x] === id) { sxp = x; break; }
+      var pts = trace(lab, w, h, id, sxp, syp), poly = new Array(pts.length);
+      for (var j = 0; j < pts.length; j++) poly[j] = Math.round((pts[j] + 0.5) * s);
+      objs.push({
+        area: areaFull, cx: (mx + 0.5) * s, cy: (my + 0.5) * s,
+        x0: c.x0 * s, y0: c.y0 * s, x1: (c.x1 + 1) * s, y1: (c.y1 + 1) * s,
+        mean: sumGray[id] / a, min: minGray[id], max: maxGray[id],
+        dark: sumD[id] / a, maxDark: maxD[id], sharp: edgeSharp / medG, elong: elong, fill: fill,
+        ok: why.length === 0, why: why.join(', '), poly: poly, picked: false
+      });
+    });
+    // 6. suggest the way Veronica picks in her video: single, whole, round organoids first (not merged clumps),
+    //    up to pickMax; only if fewer than pickMin are found, top up with the other good candidates
+    objs.forEach(function (b) { b.single = b.ok && (b.area < o.clumpArea || (b.fill >= o.singleFill && b.elong <= o.singleElong)); });
+    objs.sort(function (p, q) { return (q.ok - p.ok) || (q.single - p.single) || (q.area - p.area); });
+    var good = objs.filter(function (b) { return b.ok; }), np = 0;
+    for (i = 0; i < good.length && np < o.pickMax; i++) if (good[i].single) { good[i].picked = true; np++; }
+    for (i = 0; i < good.length && np < o.pickMin; i++) if (!good[i].picked) { good[i].picked = true; np++; }
+    res.objects = objs; res.goodCount = good.length;
+    return res;
+  }
+
+  var api = { analyze: analyze, refit: refit, DEFAULTS: DEFAULTS, median: median, version: '0.5' };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MOZEngine = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* MOZ-3000 statistics: one-way ANOVA and Tukey HSD (Tukey-Kramer), pure JavaScript. */
+(function (root) {
+  'use strict';
+  function lgamma(x) { var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5], y = x, t = x + 5.5, s = 1.000000000190015; t -= (x + 0.5) * Math.log(t); for (var j = 0; j < 6; j++) s += c[j] / ++y; return -t + Math.log(2.5066282746310005 * s / x); }
+  function betacf(a, b, x) { var m, aa, c = 1, d = 1 - (a + b) * x / (a + 1), h; if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; h = d; for (m = 1; m <= 300; m++) { var m2 = 2 * m; aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c; aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1)); d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; var del = d * c; h *= del; if (Math.abs(del - 1) < 3e-14) break; } return h; }
+  function ibeta(a, b, x) { if (x <= 0) return 0; if (x >= 1) return 1; var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
+  function fSurvival(F, d1, d2) { return F <= 0 ? 1 : ibeta(d2 / 2, d1 / 2, d2 / (d2 + d1 * F)); }
+  function erf(x) { var s = x < 0 ? -1 : 1; x = Math.abs(x); var t = 1 / (1 + 0.3275911 * x), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+  function Phi(z) { return 0.5 * (1 + erf(z / Math.SQRT2)); }
+  // probability that the range of k standard normals is below w
+  function prange(w, k) { var n = 160, a = -8, b = 8, hh = (b - a) / n, s = 0; for (var i = 0; i <= n; i++) { var z = a + i * hh, f = Math.exp(-z * z / 2) / 2.5066282746310002 * Math.pow(Math.max(0, Phi(z) - Phi(z - w)), k - 1); s += f * (i === 0 || i === n ? 1 : i % 2 ? 4 : 2); } return k * s * hh / 3; }
+  // studentized range distribution, upper tail
+  function tukeySurvival(q, k, df) {
+    if (q <= 0) return 1;
+    var lo = Math.max(1e-4, 1 - 7 / Math.sqrt(2 * df)), hi = 1 + 7 / Math.sqrt(2 * df), n = 240, hh = (hi - lo) / n, s = 0;
+    var logc = Math.log(2) + (df / 2) * Math.log(df / 2) - lgamma(df / 2);
+    for (var i = 0; i <= n; i++) { var u = lo + i * hh, g = Math.exp(logc + (df - 1) * Math.log(u) - df * u * u / 2), f = g * prange(q * u, k); s += f * (i === 0 || i === n ? 1 : i % 2 ? 4 : 2); }
+    return Math.min(1, Math.max(0, 1 - s * hh / 3));
+  }
+  function mean(a) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
+  // groups: [{name, values:[...]}]
+  function anovaTukey(groups) {
+    var gs = groups.filter(function (g) { return g.values.length > 0; }), k = gs.length, N = 0, all = [];
+    gs.forEach(function (g) { N += g.values.length; all = all.concat(g.values); });
+    if (k < 2 || N - k < 1) return null;
+    var gm = mean(all), ssb = 0, ssw = 0;
+    gs.forEach(function (g) { g.mean = mean(g.values); ssb += g.values.length * (g.mean - gm) * (g.mean - gm); g.values.forEach(function (v) { ssw += (v - g.mean) * (v - g.mean); }); });
+    var d1 = k - 1, d2 = N - k, mse = ssw / d2, F = (ssb / d1) / mse, pairs = [];
+    for (var i = 0; i < k; i++) for (var j = i + 1; j < k; j++) {
+      var se = Math.sqrt(mse / 2 * (1 / gs[i].values.length + 1 / gs[j].values.length)), q = Math.abs(gs[i].mean - gs[j].mean) / se, p = tukeySurvival(q, k, d2);
+      pairs.push({ a: gs[i].name, b: gs[j].name, diff: gs[j].mean - gs[i].mean, q: q, p: p, stars: p < 0.0001 ? '****' : p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'ns' });
+    }
+    return { F: F, d1: d1, d2: d2, p: fSurvival(F, d1, d2), mse: mse, pairs: pairs };
+  }
+  var api = { anovaTukey: anovaTukey, tukeySurvival: tukeySurvival, fSurvival: fSurvival, mean: mean };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MOZStats = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+'use strict';
+var $=function(id){return document.getElementById(id)},ROWS='BCDEFG';
+var T2=[];ROWS.split('').forEach(function(r){for(var c=2;c<=11;c++){if(r==='E'&&c>6)continue;T2.push(r+c);}});
+var GROUPS={'Media':['G',2],'Prop low':['B',2],'Prop mid':['B',7],'Acet low':['C',2],'Acet mid':['C',7],'SCFA combo':['D',7],'Butyrate':['G',7],'I3A low':['D',2],'I3A mid':['E',2],'I3A high':['F',2],'DMSO':['F',7]};
+var PANELS={'Short-chain fatty acids':['Media','Prop low','Prop mid','Acet low','Acet mid','SCFA combo','Butyrate'],'Indole-3-aldehyde':['Media','I3A low','I3A mid','I3A high','DMSO']};
+function groupOf(well){var r=well[0],c=+well.slice(1);for(var g in GROUPS)if(GROUPS[g][0]===r&&c>=GROUPS[g][1]&&c<GROUPS[g][1]+5)return g;return null;}
+var S={items:[],cur:-1,z:1,x:0,y:0,tool:'select',sel:null,last:null,poly:null,all:false,bmp:null,bmpKey:null,full:null,busy:false};
+var saved={};try{saved=JSON.parse(localStorage.getItem('organoscope-v1')||'{}')}catch(e){}
+function persist(){try{S.items.forEach(function(it){if(it.status==='accepted'||it.status==='skipped'||it.touched||it.wellEdited||it.note)saved[it.key]={s:it.status,p:it.objs.filter(function(o){return o.picked}).map(function(o){return [Math.round(o.cx),Math.round(o.cy)]}),m:it.manual,w:it.wellEdited?it.well:null,n:it.note||''};});localStorage.setItem('organoscope-v1',JSON.stringify(saved));}catch(e){}}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2600);}
+function tab(t){document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id===t)});if(t==='review'){resize();if(S.cur<0&&S.items.length)show(0);}if(t==='export')preview();if(t==='stats')statsSetup();}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){tab(b.dataset.t)}});
+function natural(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})}
+function batches(){var m={},o=[];S.items.forEach(function(it){var k=it.day+' · '+it.plate;if(!m[k]){m[k]={name:k,day:it.day,plate:it.plate,items:[]};o.push(m[k]);}m[k].items.push(it);});return o;}
+
+/* ---------- loading ---------- */
+function loadMsg(t,kind){var e=$('loadmsg');e.textContent=t;e.className=kind||'mut';}
+var IMGRE=/\.(jpe?g|png|tif?f|bmp|gif|webp)$/i;
+function whyNone(all,fromWeb){
+  if(fromWeb)return 'Nothing loaded. It looks like you dragged from a web page (like Google Drive). The photos have to be on this computer first: in Google Drive, right-click the folder and choose Download, then drop the downloaded .zip file here.';
+  if(!all||!all.length)return 'Nothing loaded: that folder or drop had no files in it. Try the "Choose a folder" button above.';
+  var names=[].map.call(all,function(f){return f.name});
+  if(names.some(function(n){return /\.hei[cf]$/i.test(n)}))return 'Nothing loaded: those are HEIC photos (iPhone format), which this program cannot read. Use the JPG files from the microscope.';
+  return 'Nothing loaded: I did not find any photos in what you gave me (I got: '+names.slice(0,3).join(', ')+(names.length>3?' and '+(names.length-3)+' more':'')+'). I can read JPG and PNG photos, or a .zip of them.';}
+/* read photos straight out of a .zip (Google Drive downloads folders as .zip) */
+function unzip(file){
+  function buf(a,b){return file.slice(a,b).arrayBuffer()}
+  var tail=Math.max(0,file.size-66000);
+  return buf(tail,file.size).then(function(ab){
+    var d=new DataView(ab),p=-1;for(var i=ab.byteLength-22;i>=0;i--){if(d.getUint32(i,true)===0x06054b50){p=i;break;}}
+    if(p<0)throw new Error('not a zip');
+    var n=d.getUint16(p+10,true),size=d.getUint32(p+12,true),off=d.getUint32(p+16,true);
+    if(off===0xFFFFFFFF||n===0xFFFF)throw new Error('zip too large');
+    return buf(off,off+size).then(function(cb){
+      var c=new DataView(cb),q=0,ents=[],td=new TextDecoder();
+      for(var k=0;k<n&&q+46<=cb.byteLength;k++){if(c.getUint32(q,true)!==0x02014b50)break;
+        var meth=c.getUint16(q+10,true),cs=c.getUint32(q+20,true),nl=c.getUint16(q+28,true),el=c.getUint16(q+30,true),cl=c.getUint16(q+32,true),lo=c.getUint32(q+42,true);
+        var name=td.decode(new Uint8Array(cb,q+46,nl));q+=46+nl+el+cl;
+        if(/\/$/.test(name)||/(^|\/)(__MACOSX\/|\._)/.test(name)||!IMGRE.test(name))continue;
+        ents.push({name:name.split('/').pop(),meth:meth,cs:cs,lo:lo});}
+      var out=[];
+      return ents.reduce(function(pr,e){return pr.then(function(){return buf(e.lo,e.lo+30).then(function(hb){
+        var h=new DataView(hb),st=e.lo+30+h.getUint16(26,true)+h.getUint16(28,true),raw=file.slice(st,st+e.cs);
+        if(e.meth===0){out.push(new File([raw],e.name,{type:'image/jpeg'}));return;}
+        if(e.meth!==8||!window.DecompressionStream)throw new Error('zip method');
+        return new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob().then(function(b){out.push(new File([b],e.name,{type:'image/jpeg'}));});});});},Promise.resolve()).then(function(){return out});});});}
+function ingest(list,fromWeb){
+  var all=[].slice.call(list||[]),zips=all.filter(function(f){return /\.zip$/i.test(f.name)}),rest=all.filter(function(f){return !/\.zip$/i.test(f.name)});
+  tab('load');
+  if(!zips.length){addFiles(rest,all,fromWeb);return;}
+  loadMsg('Opening the zip file. This can take a few seconds...','ok');
+  Promise.all(zips.map(unzip)).then(function(rs){rs.forEach(function(r){rest=rest.concat(r)});addFiles(rest,all,fromWeb);})
+   .catch(function(){loadMsg('I could not open that zip file. Double-click it in Finder to unzip it, then drop the folder it makes here.','err');});}
+function addFiles(list,all,fromWeb){
+  var files=[].filter.call(list,function(f){return IMGRE.test(f.name)&&!/^\._/.test(f.name)}).sort(natural);
+  if(!files.length){loadMsg(whyNone(all||list,fromWeb),'err');return;}
+  var day=$('day').value,plate=$('plateSel').value,lay=$('layout').value,dup=0,added=0,ord=order(lay),first=$('firstWell').value.trim().toUpperCase(),idx=ord.indexOf(first);
+  if(lay!=='none'&&idx<0){ord=P96;idx=ord.indexOf(first);if(idx<0){loadMsg('"'+first+'" is not a well I recognise (use a letter A to H and a number 1 to 12, like C3).','err');return;}}
+  var names=[];
+  files.forEach(function(f){var key=day+'|'+plate+'|'+f.name;if(S.items.some(function(it){return it.key===key})){dup++;return;}
+    var well=lay==='none'?f.name.replace(/\.[^.]+$/,''):(ord[idx+added]||f.name.replace(/\.[^.]+$/,''));names.push(well);
+    S.items.push({key:key,day:day,plate:plate,well:well,name:f.name,file:f,status:'new',objs:[],manual:[],W:0,H:0,lay:lay});added++;});
+  if(added){loadMsg('Loaded '+added+' photo'+(added>1?'s':'')+(lay!=='none'?' as '+(added>1?names[0]+' to '+names[added-1]:names[0])+'. Wrong? Change them under "Well names" below.':'.'),'ok');if(lay!=='none'&&ord[idx+added])$('firstWell').value=ord[idx+added];}
+  else if(dup)loadMsg((dup>1?'Those '+dup+' photos are':'That photo is')+' already loaded for '+day+' '+plate+'. If they belong to a different day or plate, change Day or Plate above and load them again.','err');
+  if(dup)toast(dup+' photos were already loaded and were skipped');
+  listBatches();listWells();pump();
+}
+var P96=[];'ABCDEFGH'.split('').forEach(function(r){for(var c=1;c<=12;c++)P96.push(r+c)});
+function order(lay){return lay==='p96'?P96:T2;}
+function listWells(){var h='';batches().forEach(function(b){h+='<h3>'+b.name+'</h3><table><tr><th>Photo</th><th>Well</th><th></th></tr>'+b.items.map(function(it){return '<tr><td>'+it.name+'</td><td><input type="text" data-k="'+it.key+'" value="'+it.well+'" style="min-width:0;width:80px;margin:0;display:inline-block"></td><td><button class="g" data-f="'+it.key+'" style="padding:3px 8px;font-size:12px">Number the rest from here</button></td></tr>'}).join('')+'</table>';});
+  $('wells').innerHTML=h;$('wellsCard').style.display=S.items.length?'block':'none';
+  $('wells').querySelectorAll('input').forEach(function(i){i.onchange=function(){var it=S.items.filter(function(q){return q.key===i.dataset.k})[0],v=i.value.trim().toUpperCase();if(!it||!v)return;it.well=v;it.wellEdited=true;it.touched=true;i.value=v;persist();plateGrid();}});
+  $('wells').querySelectorAll('button').forEach(function(bt){bt.onclick=function(){var it=S.items.filter(function(q){return q.key===bt.dataset.f})[0],grp=S.items.filter(function(q){return q.day===it.day&&q.plate===it.plate}),st=grp.indexOf(it),ord=order(it.lay),ix=ord.indexOf(it.well);if(ix<0){ord=P96;ix=ord.indexOf(it.well);}if(ix<0){toast('Type a well like C3 on that row first');return;}for(var k=st;k<grp.length;k++){if(!ord[ix+k-st])break;grp[k].well=ord[ix+k-st];grp[k].wellEdited=true;grp[k].touched=true;}persist();listWells();plateGrid();toast('Renumbered from '+it.well);}});}
+function listBatches(){var b=batches();$('batches').innerHTML=b.length?'<table><tr><th>Day and plate</th><th>Photos</th><th>Found</th><th>Accepted</th></tr>'+b.map(function(x){return '<tr><td>'+x.name+'</td><td>'+x.items.length+'</td><td>'+x.items.filter(function(i){return i.status!=='new'}).length+'</td><td>'+x.items.filter(function(i){return i.status==='accepted'||i.status==='skipped'}).length+'</td></tr>'}).join('')+'</table><p><button class="b" onclick="tab(\'review\')">Start reviewing &rarr;</button></p>':'Nothing yet.';
+  var sel=$('batchSel'),cur=sel.value;sel.innerHTML=b.map(function(x){return '<option>'+x.name+'</option>'}).join('');if(cur)sel.value=cur;}
+function decode(file){if(window.createImageBitmap)return createImageBitmap(file);return new Promise(function(ok,no){var im=new Image();im.onload=function(){ok(im)};im.onerror=no;im.src=URL.createObjectURL(file);});}
+function analyzeItem(it){return decode(it.file).then(function(bmp){
+  var c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0);
+  var d=x.getImageData(0,0,c.width,c.height),r=MOZEngine.analyze(d.data,c.width,c.height);
+  it.W=c.width;it.H=c.height;it.objs=r.objects.filter(function(o){return o.ok||o.area>=600}).slice(0,160);it.auto=it.objs.map(function(o){return o.picked});
+  var sv=saved[it.key];if(sv){it.manual=[];it.objs.forEach(function(o){o.picked=sv.p.some(function(p){return Math.abs(p[0]-o.cx)<4&&Math.abs(p[1]-o.cy)<4})});it.manual=sv.m||[];it.note=sv.n||'';if(sv.w){it.well=sv.w;it.wellEdited=true;}it.status=sv.s==='accepted'||sv.s==='skipped'?sv.s:'ready';it.touched=true;}else it.status='ready';
+  if(bmp.close)bmp.close();c.width=c.height=1;});}
+function pump(){if(S.busy)return;S.busy=true;var p=$('prog');p.style.display='block';
+  (function step(){var todo=S.items.filter(function(i){return i.status==='new'}),it=todo[0];p.max=S.items.length;p.value=S.items.length-todo.length;
+    if(!it){S.busy=false;p.style.display='none';listBatches();plateGrid();var bad=S.items.filter(function(i){return i.err&&!i.errShown});
+      if(bad.length){bad.forEach(function(i){i.errShown=true});loadMsg(bad.length+' photo'+(bad.length>1?'s':'')+' could not be opened ('+bad.slice(0,3).map(function(i){return i.name}).join(', ')+(bad.length>3?'...':'')+'). The file may be damaged or still downloading. The rest are ready to review.','err');}
+      toast('All photos measured. Ready to review.');return;}
+    // measure the photo being looked at first
+    var cur=S.items[S.cur];if(cur&&cur.status==='new')it=cur;
+    analyzeItem(it).catch(function(e){it.status='skipped';it.err=String(e);}).then(function(){listBatches();plateGrid();if(S.items[S.cur]===it)show(S.cur);setTimeout(step,15);});})();}
+var drop=$('drop');
+$('pickFiles').onclick=function(){$('files').click()};$('pickDir').onclick=function(){$('dir').click()};
+$('files').onchange=function(e){var l=[].slice.call(e.target.files);e.target.value='';ingest(l);};
+$('dir').onchange=function(e){var l=[].slice.call(e.target.files);e.target.value='';ingest(l);};
+/* a drop anywhere on the page loads photos (and never makes the browser open the photo instead) */
+function hasFiles(e){var t=e.dataTransfer&&e.dataTransfer.types;return t&&[].indexOf.call(t,'Files')>=0;}
+window.addEventListener('dragover',function(e){e.preventDefault();drop.classList.add('over')});
+window.addEventListener('dragleave',function(e){if(!e.relatedTarget)drop.classList.remove('over')});
+window.addEventListener('drop',function(e){e.preventDefault();drop.classList.remove('over');var dt=e.dataTransfer;if(!dt)return;
+  var fromWeb=!hasFiles(e),items=dt.items,out=[],pend=0,started=false,done=function(){if(!pend)ingest(out,fromWeb)};
+  function walk(en){pend++;if(en.isFile)en.file(function(f){out.push(f);pend--;done();},function(){pend--;done();});else{var rd=en.createReader();(function more(){rd.readEntries(function(es){if(!es.length){pend--;done();return;}es.forEach(walk);more();},function(){pend--;done();});})();}}
+  var ens=[];if(!fromWeb&&items&&items.length&&items[0].webkitGetAsEntry){for(var i=0;i<items.length;i++){var en=items[i].webkitGetAsEntry&&items[i].webkitGetAsEntry();if(en)ens.push(en);}}
+  if(ens.length){pend++;ens.forEach(walk);pend--;done();}else ingest(dt.files,fromWeb);});
+
+/* ---------- review ---------- */
+var cv=$('view'),ctx=cv.getContext('2d'),DPR=function(){return window.devicePixelRatio||1};
+function resize(){var r=$('stage').getBoundingClientRect(),d=DPR();cv.width=Math.max(50,r.width*d);cv.height=Math.max(50,r.height*d);draw();}
+window.addEventListener('resize',resize);
+function fit(){var it=S.items[S.cur];if(!it||!it.W)return;S.z=Math.min(cv.width/it.W,cv.height/it.H);S.x=(cv.width-it.W*S.z)/2;S.y=(cv.height-it.H*S.z)/2;draw();}
+function isOval(m){return !m.t||m.t==='oval'}
+function dense(m){if(!m.smooth)return m.pts;var k=m.pts.join(',');if(m._k===k)return m._d;var P=m.pts,n=P.length/2,o=[];for(var i=0;i<n;i++){var a=((i-1+n)%n)*2,b=i*2,c=((i+1)%n)*2,d=((i+2)%n)*2;for(var s=0;s<10;s++){var t=s/10,t2=t*t,t3=t2*t;o.push(0.5*(2*P[b]+(-P[a]+P[c])*t+(2*P[a]-5*P[b]+4*P[c]-P[d])*t2+(-P[a]+3*P[b]-3*P[c]+P[d])*t3),0.5*(2*P[b+1]+(-P[a+1]+P[c+1])*t+(2*P[a+1]-5*P[b+1]+4*P[c+1]-P[d+1])*t2+(-P[a+1]+3*P[b+1]-3*P[c+1]+P[d+1])*t3));}}
+  Object.defineProperty(m,'_k',{value:k,writable:true,enumerable:false,configurable:true});Object.defineProperty(m,'_d',{value:o,writable:true,enumerable:false,configurable:true});return o;}
+function bbox(m){if(isOval(m))return [m.cx-m.rx,m.cy-m.ry,m.cx+m.rx,m.cy+m.ry];var P=dense(m),a=1e9,b=1e9,c=-1e9,d=-1e9;for(var i=0;i<P.length;i+=2){a=Math.min(a,P[i]);c=Math.max(c,P[i]);b=Math.min(b,P[i+1]);d=Math.max(d,P[i+1]);}return [a,b,c,d];}
+function resample(P,n){var N=P.length/2,L=[0],i;for(i=1;i<=N;i++){var a=(i-1)*2,b=(i%N)*2;L.push(L[i-1]+Math.hypot(P[b]-P[a],P[b+1]-P[a+1]));}var tot=L[N],o=[],j=0;for(var k=0;k<n;k++){var t=tot*k/n;while(j<N-1&&L[j+1]<t)j++;var f=(t-L[j])/((L[j+1]-L[j])||1),p=j*2,q=((j+1)%N)*2;o.push(Math.round(P[p]+(P[q]-P[p])*f),Math.round(P[p+1]+(P[q+1]-P[p+1])*f));}return o;}
+function inside(P,x,y){var c=false;for(var i=0,j=P.length-2;i<P.length;j=i,i+=2){if((P[i+1]>y)!==(P[j+1]>y)&&x<(P[j]-P[i])*(y-P[i+1])/(P[j+1]-P[i+1])+P[i])c=!c;}return c;}
+function inShape(m,x,y){if(isOval(m)){var u=(x-m.cx)/m.rx,v=(y-m.cy)/m.ry;return u*u+v*v<=1;}return inside(dense(m),x,y);}
+function quickArea(m){if(isOval(m))return Math.PI*m.rx*m.ry;var s=0,P=dense(m);for(var i=0,j=P.length-2;i<P.length;j=i,i+=2)s+=P[j]*P[i+1]-P[i]*P[j+1];return Math.abs(s)/2;}
+function fullData(){if(S.full)return S.full;var c=document.createElement('canvas');c.width=S.bmp.width;c.height=S.bmp.height;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(S.bmp,0,0);S.full=x;return x;}
+function shapeStats(it,m){var b=bbox(m),bx=Math.max(0,Math.floor(b[0])),by=Math.max(0,Math.floor(b[1])),bw=Math.min(it.W,Math.ceil(b[2]))-bx,bh=Math.min(it.H,Math.ceil(b[3]))-by,n=0,s=0,mn=255,mx=0;
+  try{var d=fullData().getImageData(bx,by,bw,bh).data;for(var y=0;y<bh;y++)for(var x=0;x<bw;x++){if(inShape(m,bx+x+.5,by+y+.5)){var p=(y*bw+x)*4,g=(d[p]+d[p+1]+d[p+2])/3;n++;s+=g;if(g<mn)mn=g;if(g>mx)mx=g;}}}catch(e){}
+  m.area=n||Math.round(quickArea(m));m.mean=n?s/n:0;m.min=n?mn:0;m.max=n?mx:0;}
+function meas(it){var a=it.objs.filter(function(o){return o.picked&&!o.hidden}).sort(function(p,q){return q.area-p.area}).map(function(o){return {area:o.area,mean:o.mean,min:o.min,max:o.max,how:o.re?'outline (re-measured)':'outline (automatic)',o:o,x:o.x1,y:o.y0}});
+  it.manual.forEach(function(m){var b=bbox(m);a.push({area:m.area,mean:m.mean||0,min:m.min||0,max:m.max||0,how:m.src||(isOval(m)?'hand oval':'hand polygon'),m:m,x:b[2],y:b[1]})});return a;}
+function med(v){return v.length?MOZEngine.median(v):NaN}
+function show(i){if(i<0||i>=S.items.length)return;S.cur=i;S.sel=null;S.last=null;S.poly=null;var it=S.items[i];$('batchSel').value=it.day+' · '+it.plate;plateGrid();
+  $('wellEdit').value=it.well;$('noteEdit').value=it.note||'';$('wellDay').textContent=it.day+', '+it.plate;$('photoname').textContent=it.name+(it.status==='accepted'?'  ✓ accepted':it.status==='skipped'?'  (marked: nothing usable)':'');
+  if(it.status==='new'){S.bmp=null;S.bmpKey=null;panel();draw();pump();return;}
+  if(S.bmpKey!==it.key){S.bmpKey=it.key;S.bmp=null;decode(it.file).then(function(b){if(S.bmpKey!==it.key)return;S.bmp=b;S.full=null;fit();});}
+  panel();draw();}
+function panel(){var it=S.items[S.cur];if(!it)return;var m=meas(it),n=m.length,c=$('count');
+  if(it.status==='new'){c.textContent='Measuring this photo...';c.className='';$('list').innerHTML='';return;}
+  c.className=n<5?'warn':'';c.textContent=n+' measured'+(n?' · median area '+Math.round(med(m.map(function(q){return q.area}))).toLocaleString():'')+(n<5?' · fewer than 5: click yellow outlines or draw your own':n>10?' · more than 10':'');
+  $('list').innerHTML=m.map(function(q,i){var on=(q.m&&q.m===S.sel)||(q.o&&q.o===S.last);return '<div data-i="'+i+'"'+(on?' style="background:#fff3c4"':'')+'><span>#'+(i+1)+(q.m?' ('+(isOval(q.m)?'oval':q.m.src==='edited outline'?'edited':'drawn')+')':'')+'</span><span>'+Math.round(q.area).toLocaleString()+' px <span class="x" data-i="'+i+'">×</span></span></div>'}).join('');
+  $('list').querySelectorAll('div[data-i]').forEach(function(r){r.onclick=function(e){var q=m[+r.dataset.i];if(e.target.classList.contains('x')){if(q.o)q.o.picked=false;else{it.manual.splice(it.manual.indexOf(q.m),1);if(S.sel===q.m)S.sel=null;}changed();}else{if(q.m){S.sel=q.m;S.last=null;}else{S.last=q.o;S.sel=null;}panel();draw();}}});
+  var a=!(S.last&&!S.last.hidden);$('editBtn').disabled=$('tightBtn').disabled=$('looseBtn').disabled=a;$('delBtn').disabled=$('ovalBtn').disabled=$('freeBtn').disabled=!S.sel;}
+function changed(){var it=S.items[S.cur];it.touched=true;if(it.status==='accepted'||it.status==='skipped')it.status='ready';persist();panel();draw();plateGrid();$('photoname').textContent=it.name;}
+function plateGrid(){var name=$('batchSel').value,b=batches().filter(function(x){return x.name===name})[0],g=$('plate');if(!b){g.innerHTML='';return;}
+  var by={};b.items.forEach(function(it){by[it.well]=it});var isT2=b.items.length>10&&b.items.every(function(it){return T2.indexOf(it.well)>=0}),h='';
+  if(isT2)ROWS.split('').forEach(function(r){for(var c=2;c<=11;c++){var it=by[r+c];h+=it?'<div class="'+it.status+(S.items[S.cur]===it?' cur':'')+'" data-k="'+it.key+'">'+r+c+'</div>':'<div class="none">.</div>';}});
+  else b.items.forEach(function(it,i){h+='<div class="'+it.status+(S.items[S.cur]===it?' cur':'')+'" data-k="'+it.key+'">'+(/^[A-H]\d{1,2}$/.test(it.well)?it.well:i+1)+'</div>';});
+  g.innerHTML=h;g.querySelectorAll('[data-k]').forEach(function(d){d.onclick=function(){show(S.items.findIndex(function(it){return it.key===d.dataset.k}))}});}
+$('batchSel').onchange=function(){var name=this.value,i=S.items.findIndex(function(it){return it.day+' · '+it.plate===name});show(i);};
+function pathOn(c,P){c.beginPath();c.moveTo(P[0],P[1]);for(var i=2;i<P.length;i+=2)c.lineTo(P[i],P[i+1]);c.closePath();}
+function shapePath(c,m){if(isOval(m)){c.beginPath();c.ellipse(m.cx,m.cy,m.rx,m.ry,0,0,6.2832);}else pathOn(c,dense(m));}
+function handles(m){if(isOval(m)){var H=[];for(var hy=-1;hy<=1;hy++)for(var hx=-1;hx<=1;hx++)if(hx||hy){var k=hx&&hy?0.7071:1;H.push([m.cx+hx*m.rx*k,m.cy+hy*m.ry*k,hx,hy]);}return H;}var P=[];for(var i=0;i<m.pts.length;i+=2)P.push([m.pts[i],m.pts[i+1],i]);return P;}
+function paint(c,it,z,labelPx){var live=c===ctx,m=meas(it);c.lineJoin='round';
+  if(live&&S.all)it.objs.forEach(function(o){if(!o.picked&&!o.ok&&!o.hidden){c.strokeStyle='rgba(200,200,200,.95)';c.lineWidth=1/z;pathOn(c,o.poly);c.stroke();}});
+  if(live)it.objs.forEach(function(o){if(!o.picked&&o.ok&&!o.hidden){c.strokeStyle='#ffc800';c.lineWidth=(o===S.last?2.4:1.2)/z;pathOn(c,o.poly);c.stroke();}});
+  m.forEach(function(q,i){var on=live&&((q.m&&q.m===S.sel)||(q.o&&q.o===S.last));c.strokeStyle=q.m?'#00d5ff':'#00e650';c.lineWidth=(on?3.4:2.2)/z;if(q.o)pathOn(c,q.o.poly);else shapePath(c,q.m);c.stroke();
+    c.font='bold '+labelPx/z+'px Helvetica,Arial,sans-serif';c.lineWidth=3/z;c.strokeStyle='rgba(0,0,0,.75)';c.fillStyle='#fff';c.strokeText(i+1,q.x+4/z,q.y);c.fillText(i+1,q.x+4/z,q.y);});
+  if(live&&S.sel){var hs=5*DPR()/z;handles(S.sel).forEach(function(h){c.fillStyle='#fff';c.strokeStyle='#0077aa';c.lineWidth=1.5/z;c.beginPath();c.arc(h[0],h[1],hs,0,6.2832);c.fill();c.stroke();});}}
+var HINT={select:'Click an outline to switch it on or off · click a blue shape to move or reshape it · scroll to zoom · drag to move the photo',oval:'Oval: drag around one organoid. You can adjust it afterwards.',poly:'Polygon: click point by point around the organoid. Click the yellow starting dot (or double-click) to finish. Esc cancels.',free:'Freehand: hold the mouse down and trace around the organoid.'};
+function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#222';ctx.fillRect(0,0,cv.width,cv.height);var it=S.items[S.cur];
+  if(!it){ctx.fillStyle='#bbb';ctx.font='20px sans-serif';ctx.fillText('Load photos first (step 1).',30,50);return;}
+  if(!S.bmp){ctx.fillStyle='#bbb';ctx.font='20px sans-serif';ctx.fillText(it.err?'Could not read this photo.':'Working on this photo...',30,50);return;}
+  ctx.setTransform(S.z,0,0,S.z,S.x,S.y);ctx.imageSmoothingEnabled=S.z<2;ctx.drawImage(S.bmp,0,0);paint(ctx,it,S.z,17*DPR());
+  ctx.strokeStyle='#00d5ff';ctx.lineWidth=2/S.z;
+  if(S.rub){ctx.beginPath();ctx.ellipse((S.rub[0]+S.rub[2])/2,(S.rub[1]+S.rub[3])/2,Math.abs(S.rub[2]-S.rub[0])/2,Math.abs(S.rub[3]-S.rub[1])/2,0,0,6.2832);ctx.stroke();}
+  if(S.poly&&S.poly.length>=2){ctx.beginPath();ctx.moveTo(S.poly[0],S.poly[1]);for(var i=2;i<S.poly.length;i+=2)ctx.lineTo(S.poly[i],S.poly[i+1]);if(S.cursor&&S.tool==='poly')ctx.lineTo(S.cursor[0],S.cursor[1]);ctx.stroke();if(S.tool==='poly'){var r=4*DPR()/S.z;ctx.fillStyle='#fff';for(i=2;i<S.poly.length;i+=2)ctx.fillRect(S.poly[i]-r/2,S.poly[i+1]-r/2,r,r);ctx.fillStyle='#ffe600';ctx.strokeStyle='#000';ctx.lineWidth=1/S.z;ctx.fillRect(S.poly[0]-r,S.poly[1]-r,2*r,2*r);ctx.strokeRect(S.poly[0]-r,S.poly[1]-r,2*r,2*r);}}
+  loupe(it);
+  $('hint').textContent=HINT[S.tool];cv.style.cursor=S.tool==='select'?'default':'crosshair';}
+function toImg(e){var r=cv.getBoundingClientRect(),d=cv.width/r.width;return [((e.clientX-r.left)*d-S.x)/S.z,((e.clientY-r.top)*d-S.y)/S.z];}
+function hit(it,x,y){var best=null,tol=10*DPR()/S.z,i,m;
+  for(i=it.manual.length-1;i>=0;i--){m=it.manual[i];var b=bbox(m);if(x>b[0]-tol&&x<b[2]+tol&&y>b[1]-tol&&y<b[3]+tol&&(inShape(m,x,y)||Math.min(b[2]-b[0],b[3]-b[1])<4*tol))return {m:m};}
+  var vis=it.objs.filter(function(o){return !o.hidden&&(o.picked||o.ok||S.all)});
+  vis.forEach(function(o){if(inside(o.poly,x,y)&&(!best||o.area<best.area))best=o;});
+  if(!best){var bd=1e9;vis.forEach(function(o){if(x>o.x0-tol&&x<o.x1+tol&&y>o.y0-tol&&y<o.y1+tol){var d=Math.hypot(o.cx-x,o.cy-y);if(d<bd){bd=d;best=o;}}});}
+  return best?{o:best}:null;}
+function setTool(t){S.tool=t;S.poly=null;S.rub=null;if(t!=='select')S.sel=null;['select','oval','poly','free'].forEach(function(k){$('tool_'+k).classList.toggle('on',k===t)});draw();}
+function addShape(it,m){shapeStats(it,m);it.manual.push(m);S.sel=m;S.last=null;setTool('select');changed();}
+function thin(P,max){var n=P.length/2;if(n<=max)return P.slice();var o=[];for(var k=0;k<max;k++){var i=Math.floor(k*n/max)*2;o.push(P[i],P[i+1]);}return o;}
+function finishPoly(){var it=S.items[S.cur],P=S.poly;S.poly=null;if(!it||!P||P.length<6){draw();return;}addShape(it,{t:'poly',src:'hand polygon',pts:P.map(Math.round)});}
+function ovalFrom(b,area){var rx=(b[2]-b[0])/2,ry=(b[3]-b[1])/2,s=area?Math.sqrt(area/(Math.PI*rx*ry)):1;return {t:'oval',cx:Math.round((b[0]+b[2])/2),cy:Math.round((b[1]+b[3])/2),rx:Math.max(3,Math.round(rx*s)),ry:Math.max(3,Math.round(ry*s))};}
+function editOutline(o){var it=S.items[S.cur];if(!it||!o||o.hidden)return;o.hidden=true;o.picked=false;var round=o.fill>=0.88&&o.elong<=1.6,m=round?ovalFrom([o.x0,o.y0,o.x1,o.y1],o.area):{t:'poly',smooth:true,pts:resample(o.poly,12)};m.src='edited outline';addShape(it,m);toast(round?'Drag any of the 8 dots to stretch the oval':'Drag the dots to reshape the outline');}
+function convertSel(kind){var it=S.items[S.cur],m=S.sel;if(!it||!m)return;var b=bbox(m),src=m.src,i=it.manual.indexOf(m),n;if(kind==='oval'){if(isOval(m))return;n=ovalFrom(b,quickArea(m));}else{if(!isOval(m)&&m.smooth)return;var P=[];if(isOval(m))for(var k=0;k<12;k++)P.push(Math.round(m.cx+m.rx*Math.cos(k/12*6.2832)),Math.round(m.cy+m.ry*Math.sin(k/12*6.2832)));else P=resample(m.pts,12);n={t:'poly',smooth:true,pts:P};}
+  n.src=src||'edited outline';shapeStats(it,n);it.manual[i]=n;S.sel=n;changed();}
+var FR=[0.14,0.22,0.3,0.4,0.5,0.6,0.72];
+function remeasure(dir){var it=S.items[S.cur],o=S.last;if(!it||!o||o.hidden){toast('Click an automatic (green or yellow) outline first');return;}
+  var pad=Math.max(30,0.45*Math.max(o.x1-o.x0,o.y1-o.y0)),bx=Math.max(0,Math.floor(o.x0-pad)),by=Math.max(0,Math.floor(o.y0-pad)),bw=Math.min(it.W,Math.ceil(o.x1+pad))-bx,bh=Math.min(it.H,Math.ceil(o.y1+pad))-by,d;
+  try{d=fullData().getImageData(bx,by,bw,bh).data;}catch(e){toast('Could not read the photo here. Use Fix by hand.');return;}
+  var fit=function(l){var q=null;try{q=MOZEngine.refit(d,bw,bh,o.cx-bx,o.cy-by,FR[l]);}catch(e){}return q&&q.area>=150?q:null;},was=o.area,r=null,lvl,i;
+  if(o.lvl==null){var bd=1e18;for(i=0;i<FR.length;i++){var q=fit(i);if(q&&Math.abs(q.area-was)<bd){bd=Math.abs(q.area-was);o.lvl=i;}}if(o.lvl==null){toast('Could not re-measure that one automatically. Use Fix by hand.');return;}}
+  for(lvl=o.lvl+dir;lvl>=0&&lvl<FR.length;lvl+=dir){var c=fit(lvl);if(c&&(dir>0?c.area<was*0.985&&c.area>was*0.45:c.area>was*1.015&&c.area<was*2.2)){r=c;break;}}
+  if(!r){toast(dir>0?'It cannot find a tighter edge. Use Fix by hand.':'It cannot find a looser edge. Use Fix by hand.');return;}
+  o.lvl=lvl;o.re=true;o.picked=true;o.poly=r.poly.map(function(v,i){return v+(i%2?by:bx)});o.area=r.area;o.mean=r.mean;o.min=r.min;o.max=r.max;o.cx=r.cx+bx;o.cy=r.cy+by;o.x0=r.x0+bx;o.x1=r.x1+bx;o.y0=r.y0+by;o.y1=r.y1+by;changed();toast('Re-measured: '+Math.round(r.area).toLocaleString()+' px (was '+Math.round(was).toLocaleString()+')');}
+function loupe(it){var box=$('loupe'),m=S.sel;if(!m||!S.bmp){box.style.display='none';return;}box.style.display='block';var b=bbox(m),side=Math.max(b[2]-b[0],b[3]-b[1])*1.7+24,sx=(b[0]+b[2])/2-side/2,sy=(b[1]+b[3])/2-side/2,lc=$('loupeCv'),x=lc.getContext('2d'),k=lc.width/side;
+  var scx=((b[0]+b[2])/2*S.z+S.x),left=scx>cv.width/2;box.style.left=left?'12px':'auto';box.style.right=left?'auto':'12px';
+  x.setTransform(1,0,0,1,0,0);x.fillStyle='#222';x.fillRect(0,0,lc.width,lc.height);x.setTransform(k,0,0,k,-sx*k,-sy*k);x.imageSmoothingEnabled=true;x.drawImage(S.bmp,0,0);x.strokeStyle='#ffe600';x.lineWidth=2/k;x.lineJoin='round';shapePath(x,m);x.stroke();
+  $('loupeTxt').textContent='Area '+Math.round(m.area||quickArea(m)).toLocaleString()+' px';
+  var r=box.getBoundingClientRect(),c=cv.getBoundingClientRect(),d=cv.width/c.width,ex=(left?r.right:r.left)-c.left,t=(r.top-c.top)*d,bt=(r.bottom-c.top)*d,px=(left?b[0]:b[2])*S.z+S.x;
+  ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle='rgba(255,230,0,.8)';ctx.lineWidth=1.5*DPR();ctx.beginPath();ctx.moveTo(px,b[1]*S.z+S.y);ctx.lineTo(ex*d,t);ctx.moveTo(px,b[3]*S.z+S.y);ctx.lineTo(ex*d,bt);ctx.stroke();}
+$('loupeDone').onclick=function(){S.sel=null;panel();draw();toast('Saved')};
+var dn=null;
+cv.addEventListener('pointerdown',function(e){if(e.button)return;cv.setPointerCapture(e.pointerId);var p=toImg(e),it=S.items[S.cur];dn={x:e.clientX,y:e.clientY,sx:S.x,sy:S.y,p:p,moved:false,mode:'pan'};
+  if(!it||!S.bmp)return;
+  if(S.tool==='oval')dn.mode='oval';else if(S.tool==='free'){dn.mode='free';S.poly=[p[0],p[1]];}else if(S.tool==='poly')dn.mode='polyclick';
+  else if(S.sel){var tol=9*DPR()/S.z,H=handles(S.sel);for(var i=0;i<H.length;i++)if(Math.abs(H[i][0]-p[0])<tol&&Math.abs(H[i][1]-p[1])<tol){dn.mode='handle';dn.h=H[i];break;}
+    if(dn.mode==='pan'&&inShape(S.sel,p[0],p[1])){dn.mode='move';dn.orig=JSON.parse(JSON.stringify(S.sel));}}});
+cv.addEventListener('pointermove',function(e){var p=toImg(e);S.cursor=p;if(!dn){if(S.tool==='poly'&&S.poly)draw();return;}
+  var d=cv.width/cv.getBoundingClientRect().width,dx=(e.clientX-dn.x)*d,dy=(e.clientY-dn.y)*d;if(Math.abs(dx)+Math.abs(dy)>6*DPR())dn.moved=true;if(!dn.moved)return;var m=S.sel;
+  if(dn.mode==='oval')S.rub=[dn.p[0],dn.p[1],p[0],p[1]];
+  else if(dn.mode==='free'){var L=S.poly.length;if(Math.hypot(p[0]-S.poly[L-2],p[1]-S.poly[L-1])>3/S.z*DPR())S.poly.push(p[0],p[1]);}
+  else if(dn.mode==='handle'){if(isOval(m)){var hx=dn.h[2],hy=dn.h[3];var kk=hx&&hy?0.7071:1;if(hx){var ox=m.cx-hx*m.rx*kk;m.rx=Math.max(2,Math.abs(p[0]-ox)/2/kk);m.cx=(p[0]+ox)/2;dn.h[2]=p[0]>=ox?1:-1;}if(hy){var oy=m.cy-hy*m.ry*kk;m.ry=Math.max(2,Math.abs(p[1]-oy)/2/kk);m.cy=(p[1]+oy)/2;dn.h[3]=p[1]>=oy?1:-1;}}else{m.pts[dn.h[2]]=p[0];m.pts[dn.h[2]+1]=p[1];}m.area=Math.round(quickArea(m));panel();}
+  else if(dn.mode==='move'){var ix=p[0]-dn.p[0],iy=p[1]-dn.p[1];if(isOval(m)){m.cx=dn.orig.cx+ix;m.cy=dn.orig.cy+iy;}else for(var i=0;i<m.pts.length;i+=2){m.pts[i]=dn.orig.pts[i]+ix;m.pts[i+1]=dn.orig.pts[i+1]+iy;}}
+  else if(dn.mode==='pan'){S.x=dn.sx+dx;S.y=dn.sy+dy;}
+  draw();});
+cv.addEventListener('pointerup',function(e){if(!dn)return;var it=S.items[S.cur],d=dn;dn=null;if(!it||!S.bmp)return;
+  if(d.mode==='oval'){var r=S.rub;S.rub=null;if(d.moved&&r&&Math.abs(r[2]-r[0])>6&&Math.abs(r[3]-r[1])>6)addShape(it,{t:'oval',src:'hand oval',cx:Math.round((r[0]+r[2])/2),cy:Math.round((r[1]+r[3])/2),rx:Math.round(Math.abs(r[2]-r[0])/2),ry:Math.round(Math.abs(r[3]-r[1])/2)});else draw();return;}
+  if(d.mode==='free'){var P=S.poly;S.poly=null;if(P&&P.length>=12)addShape(it,{t:'poly',smooth:true,src:'hand freehand',pts:resample(P,16)});else draw();return;}
+  if(d.mode==='polyclick'){if(!S.poly)S.poly=[];var L=S.poly.length;if(L>=6&&Math.hypot(d.p[0]-S.poly[0],d.p[1]-S.poly[1])<10*DPR()/S.z){finishPoly();return;}if(!L||Math.hypot(d.p[0]-S.poly[L-2],d.p[1]-S.poly[L-1])>2/S.z)S.poly.push(d.p[0],d.p[1]);draw();return;}
+  if(d.mode==='handle'||d.mode==='move'){if(d.moved){if(isOval(S.sel)){S.sel.cx=Math.round(S.sel.cx);S.sel.cy=Math.round(S.sel.cy);S.sel.rx=Math.round(S.sel.rx);S.sel.ry=Math.round(S.sel.ry);}else S.sel.pts=S.sel.pts.map(Math.round);shapeStats(it,S.sel);changed();}return;}
+  if(d.moved)return;
+  var h=hit(it,d.p[0],d.p[1]);if(!h){S.sel=null;S.last=null;panel();draw();return;}
+  if(h.m){S.sel=h.m;S.last=null;panel();draw();}else{h.o.picked=!h.o.picked;S.last=h.o;S.sel=null;changed();}});
+cv.addEventListener('dblclick',function(e){var it=S.items[S.cur];if(!it||!S.bmp)return;if(S.tool==='poly'){finishPoly();return;}if(S.tool!=='select')return;var p=toImg(e),h=hit(it,p[0],p[1]);if(h&&h.o)editOutline(h.o);});
+cv.addEventListener('wheel',function(e){e.preventDefault();var it=S.items[S.cur];if(!it||!it.W)return;var r=cv.getBoundingClientRect(),d=cv.width/r.width,mx=(e.clientX-r.left)*d,my=(e.clientY-r.top)*d,f=Math.exp(-e.deltaY*0.0015),mn=Math.min(cv.width/it.W,cv.height/it.H)*0.7,nz=Math.max(mn,Math.min(12,S.z*f));
+  S.x=mx-(mx-S.x)*nz/S.z;S.y=my-(my-S.y)*nz/S.z;S.z=nz;draw();},{passive:false});
+function step(dir){var name=$('batchSel').value,i=S.cur+dir;while(i>=0&&i<S.items.length&&S.items[i].day+' · '+S.items[i].plate!==name)i+=dir;if(i>=0&&i<S.items.length)show(i);else toast(dir>0?'That was the last photo of this plate. Go to "Save data" when you are ready.':'This is the first photo.');}
+function accept(st){var it=S.items[S.cur];if(!it||it.status==='new')return;it.status=st;it.touched=true;persist();listBatches();step(1);if(S.items[S.cur]===it){plateGrid();show(S.cur);}}
+function delSel(){var it=S.items[S.cur];if(!it||!S.sel)return;it.manual.splice(it.manual.indexOf(S.sel),1);S.sel=null;changed();}
+$('accept').onclick=function(){accept('accepted')};$('skip').onclick=function(){var it=S.items[S.cur];if(!it)return;it.objs.forEach(function(o){o.picked=false});it.manual=[];accept('skipped')};
+$('prev').onclick=function(){step(-1)};$('next').onclick=function(){step(1)};
+['select','oval','poly','free'].forEach(function(k){$('tool_'+k).onclick=function(){setTool(k)}});
+$('editBtn').onclick=function(){editOutline(S.last)};$('delBtn').onclick=delSel;$('tightBtn').onclick=function(){remeasure(1)};$('looseBtn').onclick=function(){remeasure(-1)};$('ovalBtn').onclick=function(){convertSel('oval')};$('freeBtn').onclick=function(){convertSel('free')};
+$('allBtn').onclick=function(){S.all=!S.all;this.classList.toggle('on',S.all);draw()};$('fitBtn').onclick=fit;
+$('resetBtn').onclick=function(){var it=S.items[S.cur];if(!it)return;it.objs.forEach(function(o,i){o.picked=!!it.auto[i];o.hidden=false});it.manual=[];S.sel=null;S.last=null;changed();};
+$('clearBtn').onclick=function(){var it=S.items[S.cur];if(!it)return;it.objs.forEach(function(o){o.picked=false});it.manual=[];S.sel=null;changed();};
+document.addEventListener('keydown',function(e){if(!$('review').classList.contains('on')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.metaKey||e.ctrlKey)return;var k=e.key.toLowerCase();
+  if(k==='enter'){e.preventDefault();if(S.tool==='poly'&&S.poly)finishPoly();else accept('accepted');}
+  else if(k==='escape'){setTool('select');S.sel=null;panel();draw();}
+  else if(k==='delete'||k==='backspace'){if(S.sel){e.preventDefault();delSel();}}
+  else if(k==='arrowright')step(1);else if(k==='arrowleft')step(-1);
+  else if(k==='v'||k==='s')setTool('select');else if(k==='o'||k==='d')setTool('oval');else if(k==='p')setTool('poly');else if(k==='h')setTool('free');
+  else if(k==='r'){if(S.last)editOutline(S.last);}
+  else if(k==='e')$('allBtn').click();else if(k==='f')fit();});
+
+$('wellEdit').onchange=function(){var it=S.items[S.cur];if(!it)return;var v=this.value.trim().toUpperCase();if(!v){this.value=it.well;return;}it.well=v;it.wellEdited=true;it.touched=true;this.value=v;persist();plateGrid();listWells();};
+$('noteEdit').onchange=function(){var it=S.items[S.cur];if(!it)return;it.note=this.value.trim();it.touched=true;persist();};
+$('noteEdit').onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')this.blur();};
+$('wellEdit').onkeydown=function(e){e.stopPropagation();if(e.key==='Enter')this.blur();};
+
+/* ---------- saving ---------- */
+function save(name,blob){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);}
+function csv(rows){return rows.map(function(r){return r.map(function(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n')+'\r\n';}
+function rawRows(){var R=[['Day','Plate','Well','Photo','Organoid #','Area','Mean','Min','Max','How measured','Reviewed']];S.items.forEach(function(it){meas(it).forEach(function(q,i){R.push([it.day,it.plate,it.well,it.name,i+1,Math.round(q.area),q.mean.toFixed(3),Math.round(q.min),Math.round(q.max),q.how,it.status==='accepted'?'yes':'not yet'])})});return R;}
+function wellRows(){var R=[['Day','Plate','Well','Treatment group','Photo','Count','Median area','Mean area','Smallest','Largest','Status']];S.items.forEach(function(it){var a=meas(it).map(function(q){return q.area});R.push([it.day,it.plate,it.well,groupOf(it.well)||'',it.name,a.length,a.length?med(a):'',a.length?Math.round(MOZStats.mean(a)):'',a.length?Math.min.apply(0,a):'',a.length?Math.max.apply(0,a):'',it.status==='accepted'?'accepted':it.status==='skipped'?'nothing usable':'not yet reviewed'])});return R;}
+function stamp(){var d=new Date(),p=function(n){return (n<10?'0':'')+n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes());}
+function pending(){var n=S.items.filter(function(i){return i.status!=='accepted'&&i.status!=='skipped'}).length;return n?n+' of '+S.items.length+' photos have not been accepted yet; they are marked "not yet" in the file. ':'';}
+$('csvRaw').onclick=function(){if(!S.items.length)return toast('Load photos first');save('Organoscope raw data '+stamp()+'.csv',new Blob([csv(rawRows())],{type:'text/csv'}));$('expmsg').textContent=pending()+'Saved to your Downloads folder.';};
+$('csvWell').onclick=function(){if(!S.items.length)return toast('Load photos first');save('Organoscope per-well summary '+stamp()+'.csv',new Blob([csv(wellRows())],{type:'text/csv'}));$('expmsg').textContent=pending()+'Saved to your Downloads folder.';};
+function preview(){var R=wellRows();$('preview').innerHTML=S.items.length?'<table>'+R.slice(0,1).map(function(r){return '<tr>'+r.map(function(v){return '<th>'+v+'</th>'}).join('')+'</tr>'}).join('')+R.slice(1).map(function(r){return '<tr>'+r.map(function(v){return '<td>'+v+'</td>'}).join('')+'</tr>'}).join('')+'</table>':'<span class="mut">Nothing loaded yet.</span>';}
+var CRC=(function(){var t=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return function(u){var c=0xFFFFFFFF;for(var i=0;i<u.length;i++)c=t[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};})();
+function zip(files){var enc=new TextEncoder(),parts=[],cd=[],off=0;files.forEach(function(f){var nm=enc.encode(f.name),crc=CRC(f.data),h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);parts.push(new Uint8Array(h.buffer),nm,f.data);
+  var c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,f.data.length,true);c.setUint32(24,f.data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cd.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+f.data.length;});
+  var cs=0;cd.forEach(function(x){cs+=x.length});var e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);return new Blob(parts.concat(cd,[new Uint8Array(e.buffer)]),{type:'application/zip'});}
+function auditPicture(it){return decode(it.file).then(function(bmp){var k=0.5,c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k)+46;var x=c.getContext('2d');x.fillStyle='#1B1B1B';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,46,c.width,c.height-46);if(bmp.close)bmp.close();
+  var m=meas(it);x.fillStyle='#fff';x.font='bold 22px Helvetica,Arial,sans-serif';x.fillText('Organoscope  |  '+it.day+'  '+it.plate+'  well '+it.well+'  |  '+it.name+'  |  '+m.length+' measured, median area '+(m.length?Math.round(med(m.map(function(q){return q.area}))):'-')+' px  |  '+(it.status==='accepted'?'accepted':it.status==='skipped'?'nothing usable':'NOT YET REVIEWED'),12,30);
+  x.setTransform(k,0,0,k,0,46);paint(x,it,k,15);return new Promise(function(ok){c.toBlob(function(b){b.arrayBuffer().then(function(ab){ok(new Uint8Array(ab))})},'image/jpeg',0.82)});});}
+$('zipBtn').onclick=function(){var list=S.items.filter(function(i){return i.status!=='new'});if(!list.length)return toast('Load photos first');var out=[],p=$('zprog'),enc=new TextEncoder(),i=0;p.style.display='inline-block';p.max=list.length;$('zipBtn').disabled=true;
+  out.push({name:'Organoscope raw data.csv',data:enc.encode(csv(rawRows()))},{name:'Organoscope per-well summary.csv',data:enc.encode(csv(wellRows()))});
+  (function nx(){if(i>=list.length){save('Organoscope audit pictures '+stamp()+'.zip',zip(out));p.style.display='none';$('zipBtn').disabled=false;return;}var it=list[i++];p.value=i;auditPicture(it).then(function(u){out.push({name:(it.day+'_'+it.plate+'/'+it.well+'_'+it.name.replace(/\.[^.]+$/,'')+'_outlined.jpg').replace('+','and'),data:u});setTimeout(nx,5);});})();};
+
+function thinPts(P,n){var N=P.length/2;if(N<=n)return P.slice();var o=[];for(var k=0;k<n;k++){var i=Math.floor(k*N/n)*2;o.push(P[i],P[i+1]);}return o;}
+$('fbBtn').onclick=function(){var list=S.items.filter(function(i){return i.status!=='new'});if(!list.length)return toast('Load photos first');
+  var out={app:'Organoscope',version:'0.6',saved:new Date().toISOString(),photos:list.map(function(it){return {day:it.day,plate:it.plate,well:it.well,photo:it.name,W:it.W,H:it.H,status:it.status,note:it.note||'',
+    outlines:it.objs.map(function(o,i){return {i:i,cx:Math.round(o.cx),cy:Math.round(o.cy),area:Math.round(o.area),box:[o.x0,o.y0,o.x1,o.y1],ok:!!o.ok,why:o.why||'',suggested:!!it.auto[i],kept:!!o.picked,fixedByHand:!!o.hidden,remeasured:!!o.re,sharp:o.sharp,dark:o.dark,maxDark:o.maxDark,elong:o.elong,fill:o.fill,poly:thinPts(o.poly,24)}}).filter(function(q){return q.ok||q.suggested||q.kept||q.fixedByHand}),
+    drawn:it.manual.map(function(m){var b=bbox(m);return {type:isOval(m)?'oval':'shape',how:m.src||'',area:Math.round(m.area),box:b.map(Math.round),cx:m.cx,cy:m.cy,rx:m.rx,ry:m.ry,pts:m.pts}})}})};
+  var acc=list.filter(function(i){return i.status==='accepted'||i.status==='skipped'}).length;
+  save('Organoscope feedback '+stamp()+'.json',new Blob([JSON.stringify(out)],{type:'application/json'}));$('fbmsg').textContent='Saved to Downloads. '+acc+' of '+list.length+' photos were reviewed. Send this file to Dad.';};
+/* ---------- statistics ---------- */
+var ST=null;
+function statsSetup(){var pl=[],dy={};S.items.forEach(function(it){if(pl.indexOf(it.plate)<0)pl.push(it.plate);(dy[it.plate]=dy[it.plate]||[]).indexOf(it.day)<0&&dy[it.plate].push(it.day)});
+  var sp=$('stPlate'),cur=sp.value;sp.innerHTML=pl.map(function(p){return '<option>'+p+'</option>'}).join('');if(pl.indexOf(cur)>=0)sp.value=cur;
+  function days(){var d=(dy[sp.value]||[]).slice().sort();$('stA').innerHTML=$('stB').innerHTML=d.map(function(x){return '<option>'+x+'</option>'}).join('');if(d.length)$('stB').value=d[d.length-1];$('stmsg').textContent=d.length<2?'Load a second day for this plate to run statistics.':'';$('stRun').disabled=d.length<2;}
+  sp.onchange=days;days();}
+function fmtP(p){return p<0.0001?'<0.0001':p.toFixed(4)}
+$('stRun').onclick=function(){var plate=$('stPlate').value,A=$('stA').value,B=$('stB').value,inc=$('stAll').checked;if(A===B){$('stmsg').textContent='Pick two different days.';return;}
+  var wells={},skipped=0;S.items.forEach(function(it){if(it.plate!==plate||(it.day!==A&&it.day!==B))return;var a=meas(it).map(function(q){return q.area});if(!a.length)return;if(!inc&&it.status!=='accepted'){skipped++;return;}(wells[it.well]=wells[it.well]||{})[it.day]=med(a);});
+  var groups=[];Object.keys(GROUPS).forEach(function(g){var v=[],ws=[];Object.keys(wells).forEach(function(w){var x=wells[w];if(groupOf(w)===g&&x[A]>0&&x[B]>0){v.push(Math.log2(x[B]/x[A]));ws.push(w);}});var n=v.length,m=n?MOZStats.mean(v):NaN,sd=n>1?Math.sqrt(v.reduce(function(s,q){return s+(q-m)*(q-m)},0)/(n-1)):NaN;groups.push({name:g,values:v,wells:ws,n:n,m:m,sem:n>1?sd/Math.sqrt(n):NaN,geo:Math.pow(2,m)});});
+  var have=groups.filter(function(g){return g.n}).length;if(!have){$('stmsg').textContent='No well has measurements on both days'+(skipped?' ('+skipped+' photos are not accepted yet; tick the box to include them).':'.');return;}
+  $('stmsg').textContent=skipped?skipped+' photos left out because they are not accepted yet.':'';
+  var tests={};Object.keys(PANELS).forEach(function(p){tests[p]=MOZStats.anovaTukey(PANELS[p].map(function(n){var g=groups.filter(function(x){return x.name===n})[0];return {name:n,values:g.values}}));});
+  ST={plate:plate,A:A,B:B,groups:groups,tests:tests,wells:wells};
+  var h='<h3>Growth by treatment group ('+plate+', '+B+' ÷ '+A+')</h3><table><tr><th>Group</th><th>Wells</th><th>Growth (geometric mean)</th><th>log2 mean</th><th>SEM (log2)</th></tr>'+groups.map(function(g){return '<tr><td>'+g.name+'</td><td>'+g.n+'</td><td>'+(g.n?g.geo.toFixed(2)+'×':'-')+'</td><td>'+(g.n?g.m.toFixed(3):'-')+'</td><td>'+(g.n>1?g.sem.toFixed(3):'-')+'</td></tr>'}).join('')+'</table>';
+  Object.keys(tests).forEach(function(p){var t=tests[p];h+='<h3>'+p+'</h3>';if(!t){h+='<p class="mut">Not enough wells for a test.</p>';return;}
+    h+='<p><b>One-way ANOVA:</b> F('+t.d1+', '+t.d2+') = '+t.F.toFixed(2)+', p = '+fmtP(t.p)+'</p><table><tr><th>Tukey comparison</th><th>Difference (log2)</th><th>p</th><th></th></tr>'+t.pairs.map(function(q){return '<tr><td>'+q.a+' vs '+q.b+'</td><td>'+q.diff.toFixed(3)+'</td><td>'+fmtP(q.p)+'</td><td>'+q.stars+'</td></tr>'}).join('')+'</table>';});
+  $('stTables').innerHTML=h;$('stOut').style.display='block';$('stCsv').disabled=$('stPng').disabled=false;chart();};
+function chart(){var c=$('chart'),x=c.getContext('2d'),W=c.width,H=c.height,g=ST.groups,L=70,R=20,T=46,B=70,pw=(W-L-R)/g.length;x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  var mx=1;g.forEach(function(q){q.values.forEach(function(v){mx=Math.max(mx,Math.pow(2,v))});if(q.n>1)mx=Math.max(mx,Math.pow(2,q.m+q.sem))});mx*=1.1;var Y=function(v){return H-B-(H-T-B)*v/mx};
+  x.fillStyle='#1B1B1B';x.font='bold 17px Helvetica,Arial,sans-serif';x.fillText('Organoid growth, '+ST.plate+' plate: '+ST.B+' median area ÷ '+ST.A+' median area',L,26);
+  x.font='12px Helvetica,Arial,sans-serif';x.strokeStyle='#e4dccb';x.fillStyle='#6b6457';x.textAlign='right';var stp=mx>40?10:mx>16?5:mx>8?2:1;for(var v=0;v<=mx;v+=stp){x.beginPath();x.moveTo(L,Y(v));x.lineTo(W-R,Y(v));x.stroke();x.fillText(v+'×',L-8,Y(v)+4);}
+  x.textAlign='center';g.forEach(function(q,i){var cx=L+pw*(i+.5),bw=Math.min(46,pw*.5);x.fillStyle='#6b6457';x.fillText(q.name,cx,H-B+18);x.fillText('n='+q.n,cx,H-B+34);if(!q.n)return;
+    x.fillStyle=q.name==='Media'||q.name==='DMSO'?'#8a8377':'#AF4B2A';var y=Y(q.geo);x.beginPath();x.roundRect?x.roundRect(cx-bw/2,y,bw,H-B-y,[4,4,0,0]):x.rect(cx-bw/2,y,bw,H-B-y);x.fill();
+    if(q.n>1){x.strokeStyle='#1B1B1B';x.lineWidth=1.5;var a=Y(Math.pow(2,q.m+q.sem)),b=Y(Math.pow(2,q.m-q.sem));x.beginPath();x.moveTo(cx,a);x.lineTo(cx,b);x.moveTo(cx-6,a);x.lineTo(cx+6,a);x.moveTo(cx-6,b);x.lineTo(cx+6,b);x.stroke();}
+    q.values.forEach(function(v,j){x.beginPath();x.arc(cx+(j-(q.n-1)/2)*7,Y(Math.pow(2,v)),3.2,0,6.2832);x.fillStyle='rgba(27,27,27,.75)';x.fill();x.strokeStyle='#fff';x.lineWidth=1;x.stroke();});
+    x.fillStyle='#1B1B1B';x.font='bold 12px Helvetica,Arial,sans-serif';x.fillText(q.geo.toFixed(1)+'×',cx,Y(q.n>1?Math.pow(2,q.m+q.sem):q.geo)-8);x.font='12px Helvetica,Arial,sans-serif';});
+  x.textAlign='left';x.fillStyle='#6b6457';x.fillText('Bars: geometric mean. Whiskers: SEM of log2 growth. Dots: single wells. Gray bars are controls.',L,H-10);}
+$('stPng').onclick=function(){$('chart').toBlob(function(b){save('Organoscope growth chart '+ST.plate+' '+stamp()+'.png',b)})};
+$('stCsv').onclick=function(){var R=[['Organoscope statistics',ST.plate,ST.B+' divided by '+ST.A],[],['Well','Group',ST.A+' median area',ST.B+' median area','Growth','log2 growth']];Object.keys(ST.wells).forEach(function(w){var x=ST.wells[w];if(x[ST.A]>0&&x[ST.B]>0)R.push([w,groupOf(w)||'',x[ST.A],x[ST.B],(x[ST.B]/x[ST.A]).toFixed(4),Math.log2(x[ST.B]/x[ST.A]).toFixed(4)])});
+  R.push([],['Group','Wells','Growth (geometric mean)','log2 mean','SEM (log2)']);ST.groups.forEach(function(g){R.push([g.name,g.n,g.n?g.geo.toFixed(4):'',g.n?g.m.toFixed(4):'',g.n>1?g.sem.toFixed(4):''])});
+  Object.keys(ST.tests).forEach(function(p){var t=ST.tests[p];R.push([],[p]);if(!t)return;R.push(['One-way ANOVA','F('+t.d1+', '+t.d2+')',t.F.toFixed(4),'p',t.p.toExponential(4)],['Tukey comparison','Difference (log2)','p','Stars']);t.pairs.forEach(function(q){R.push([q.a+' vs '+q.b,q.diff.toFixed(4),q.p.toExponential(4),q.stars])});});
+  save('Organoscope statistics '+ST.plate+' '+stamp()+'.csv',new Blob([csv(R)],{type:'text/csv'}));};
+window.MOZ={S:S,addFiles:addFiles,tab:tab,show:show,meas:meas,rawRows:rawRows,wellRows:wellRows,accept:accept};
+</script></body></html>
